@@ -406,6 +406,43 @@ def _montar_resposta_consulta(placa_normalizada: str, payload: dict[str, Any]) -
     }
 
 
+def validar_veiculo_e_moto(consulta: dict[str, Any]) -> tuple[bool, str]:
+    dados = consulta.get("dados") or {}
+    marca = str(dados.get("marca") or dados.get("MARCA") or "").upper().strip()
+    modelo = str(dados.get("modelo") or dados.get("MODELO") or "").strip()
+
+    # 1. Se extra_disponivel for True: segmento dentro de extra deve ser 'Moto'
+    if consulta.get("extra_disponivel"):
+        extra = dados.get("extra") or {}
+        segmento_extra = str(extra.get("segmento") or "").strip()
+        if segmento_extra and segmento_extra.lower() != "moto":
+            return False, f"Veículo identificado como '{segmento_extra}' ({marca} {modelo}). Digite a placa de uma moto."
+
+    # 2. Se fipe_disponivel for True: tipo_modelo da FIPE deve ser 2 (moto)
+    if consulta.get("fipe_disponivel"):
+        fipe = consulta.get("fipe_melhor_correspondencia") or {}
+        tipo_modelo = fipe.get("tipo_modelo")
+        if tipo_modelo is not None and tipo_modelo != 2:
+            return False, f"Veículo não é uma moto ({marca} {modelo}). Digite a placa de uma moto."
+
+    # 3. Se existir o campo segmento na raiz do retorno: deve ser 'Moto'
+    segmento_raiz = str(dados.get("segmento") or "").strip()
+    if segmento_raiz and segmento_raiz.lower() != "moto":
+        return False, f"Veículo com segmento '{dados.get('segmento')}' ({marca} {modelo}). Digite a placa de uma moto."
+
+    # 4. Fallback para motos do ano sem extra/fipe: bloqueia marcas exclusivas de carro
+    marcas_carro = {
+        "VW", "VOLKSWAGEN", "FIAT", "CHEVROLET", "GM", "FORD",
+        "RENAULT", "TOYOTA", "HYUNDAI", "JEEP", "NISSAN", "PEUGEOT", "CITROEN",
+    }
+    if marca in marcas_carro:
+        return False, f"Veículo da marca {marca} ({modelo}) não é uma moto. Digite a placa de uma moto."
+
+    return True, ""
+
+
+
+
 def _salvar_cache_consulta_wdapi(
     db: Session,
     placa_normalizada: str,
@@ -492,10 +529,15 @@ def consultar_dados_veiculo_por_placa_com_cache(db: Session, placa: str) -> dict
     ).scalar_one_or_none()
 
     if cache:
-        return _montar_resposta_consulta(placa_normalizada, cache.dados_json)
+        resultado = _montar_resposta_consulta(placa_normalizada, cache.dados_json)
+    else:
+        resultado = consultar_dados_veiculo_por_placa(placa_normalizada)
+        _salvar_cache_consulta_wdapi(db, placa_normalizada, resultado["dados"])
 
-    resultado = consultar_dados_veiculo_por_placa(placa_normalizada)
-    _salvar_cache_consulta_wdapi(db, placa_normalizada, resultado["dados"])
+    valido, motivo = validar_veiculo_e_moto(resultado)
+    if not valido:
+        raise ConsultaPlacaErro(422, motivo)
+
     return resultado
 
 

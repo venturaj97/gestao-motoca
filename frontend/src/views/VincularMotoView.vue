@@ -130,12 +130,15 @@ async function consultar() {
     etapa.value = 'confirmar'
   } catch (e: any) {
     const status = e?.response?.status
+    const detail = e?.response?.data?.detail
     if (status === 404) {
       erro.value = 'Placa não encontrada. Verifique os dados ou cadastre manualmente.'
     } else if (status === 409) {
       erro.value = 'Esta placa já está vinculada à sua conta.'
+    } else if (status === 422 && detail) {
+      erro.value = detail
     } else {
-      erro.value = 'Erro ao consultar placa. Tente novamente.'
+      erro.value = detail || 'Erro ao consultar placa. Tente novamente.'
     }
   } finally {
     carregando.value = false
@@ -159,10 +162,13 @@ async function vincular() {
     router.push({ name: 'dashboard' })
   } catch (e: any) {
     const status = e?.response?.status
+    const detail = e?.response?.data?.detail
     if (status === 409) {
       erro.value = 'Esta placa já está vinculada à sua conta.'
+    } else if (status === 422 && detail) {
+      erro.value = detail
     } else {
-      erro.value = 'Erro ao vincular moto. Tente novamente.'
+      erro.value = detail || 'Erro ao vincular moto. Tente novamente.'
     }
     etapa.value = 'confirmar'
   } finally {

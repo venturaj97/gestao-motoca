@@ -29,7 +29,11 @@
 * **Objetivo:** Cadastrar e gerenciar as motos do usuário. É o módulo central, pois todas as movimentações financeiras exigem uma moto associada.
 * **Endpoints principais:** `/motos/marcas`, `/motos/modelos`, `/motos/anos`, `/motos/consulta-placa/{placa}`, `/motos/minha`, `PATCH /motos/minha/km`
 * **Formas de Cadastro:**
-  1. **Por Placa (API WDAPI):** Consulta externa com cache local (`motos_consultas_wdapi`) para economizar chamadas de API.
+  1. **Por Placa (API WDAPI):** Consulta externa com cache local (`motos_consultas_wdapi`) para economizar chamadas de API. Conta com validação linear para aceitar **exclusivamente motocicletas, motonetas e ciclomotores**:
+     - Checagem do bloco `extra`: se disponível, `segmento` deve ser `"Moto"`;
+     - Checagem da tabela `fipe`: se disponível, `tipo_modelo` deve ser `2` (moto);
+     - Checagem do `segmento` na raiz: se preenchido, deve ser `"Moto"`;
+     - Fallback para motos do ano sem FIPE/extra: bloqueia marcas que produzem unicamente automóveis (ex: VW, Fiat, Chevrolet, Ford), permitindo o cadastro de motos novas.
   2. **Catálogo de Modelos:** Escolha por Marca $\rightarrow$ Modelo $\rightarrow$ Ano/Versão.
   3. **Manual:** Digitação livre de marca, modelo e ano.
 * **Atualização Rápida de Odômetro (KM) & Troca de Óleo:**
