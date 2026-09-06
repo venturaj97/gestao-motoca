@@ -59,6 +59,52 @@ const historicoKm = ref<MotoHistoricoKmResumo | null>(null)
 const inteligencia = ref<InteligenciaResumo | null>(null)
 const carregandoRelatorios = ref(false)
 
+const hojeRelatorio = new Date()
+const anoRelatorio = ref(hojeRelatorio.getFullYear())
+const mesRelatorio = ref(hojeRelatorio.getMonth() + 1)
+
+const nomesMesesFull = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+]
+
+function extrairAnoMesDaDataInicio(): { ano: number; mes: number } {
+  if (dataInicio.value && dataInicio.value.includes('-')) {
+    const [y, m] = dataInicio.value.split('-').map(Number)
+    if (y && m >= 1 && m <= 12) {
+      return { ano: y, mes: m }
+    }
+  }
+  const now = new Date()
+  return { ano: now.getFullYear(), mes: now.getMonth() + 1 }
+}
+
+function sincronizarAnoMesRelatorio() {
+  const { ano, mes } = extrairAnoMesDaDataInicio()
+  anoRelatorio.value = ano
+  mesRelatorio.value = mes
+}
+
+function mesAnteriorRelatorio() {
+  if (mesRelatorio.value === 1) {
+    mesRelatorio.value = 12
+    anoRelatorio.value--
+  } else {
+    mesRelatorio.value--
+  }
+  carregarRelatorios()
+}
+
+function proximoMesRelatorio() {
+  if (mesRelatorio.value === 12) {
+    mesRelatorio.value = 1
+    anoRelatorio.value++
+  } else {
+    mesRelatorio.value++
+  }
+  carregarRelatorios()
+}
+
 type AbaGrafico = 'nenhum' | 'rodagem' | 'comparativo' | 'extrato'
 const abaGraficoAtiva = ref<AbaGrafico>('comparativo')
 const paginaKmAtual = ref(1)
@@ -238,7 +284,7 @@ async function carregarRelatorios() {
   carregandoRelatorios.value = true
   try {
     const promessas: [Promise<InteligenciaResumo>, Promise<MotoHistoricoKmResumo | null>] = [
-      obterInteligenciaResumo(),
+      obterInteligenciaResumo(anoRelatorio.value, mesRelatorio.value),
       motoAtiva.value ? obterHistoricoKm(motoAtiva.value.id) : Promise.resolve(null),
     ]
     const [intelRes, kmRes] = await Promise.all(promessas)
@@ -260,7 +306,8 @@ async function removerRegistroKm(id: number) {
 
 // ── Watch da Aba ────────────────────────────────────────────────
 watch(abaAtiva, (novaAba) => {
-  if (novaAba === 'relatorios' && (!inteligencia.value || !historicoKm.value)) {
+  if (novaAba === 'relatorios') {
+    sincronizarAnoMesRelatorio()
     carregarRelatorios()
   }
 })
@@ -858,6 +905,33 @@ onMounted(async () => {
         </div>
 
         <template v-else>
+
+          <!-- Controle de Mês / Ano dos Relatórios -->
+          <div class="flex items-center justify-between bg-surface-container p-2.5 rounded-xl border border-outline-variant/30 shadow-xs">
+            <button
+              class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer flex items-center justify-center"
+              title="Mês Anterior"
+              :disabled="carregandoRelatorios"
+              @click="mesAnteriorRelatorio"
+            >
+              <span class="material-symbols-outlined text-xl">chevron_left</span>
+            </button>
+
+            <div class="text-center font-headline font-extrabold text-xs text-on-surface flex items-center gap-2 uppercase tracking-wider">
+              <span class="material-symbols-outlined text-base text-primary-container">calendar_month</span>
+              <span>{{ nomesMesesFull[mesRelatorio - 1] }}</span>
+              <span class="text-primary-container font-mono text-sm">'{{ String(anoRelatorio).slice(2) }}</span>
+            </div>
+
+            <button
+              class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer flex items-center justify-center"
+              title="Próximo Mês"
+              :disabled="carregandoRelatorios"
+              @click="proximoMesRelatorio"
+            >
+              <span class="material-symbols-outlined text-xl">chevron_right</span>
+            </button>
+          </div>
 
           <!-- Banner Premium (Inteligência Financeira) -->
           <div class="flex items-center justify-between bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-600/5 border border-emerald-500/30 px-3 py-2 rounded-xl">

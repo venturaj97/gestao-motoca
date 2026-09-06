@@ -118,7 +118,7 @@ async function copiarEmail() {
                 </div>
                 <div>
                   <h3 class="font-bold text-[#25D366] text-sm flex items-center gap-1.5">
-                    WhatsApp Directo
+                    WhatsApp Direto
                     <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#25D366]/20 font-semibold uppercase">Online</span>
                   </h3>
                   <p class="text-xs font-mono text-on-surface-variant font-medium">
