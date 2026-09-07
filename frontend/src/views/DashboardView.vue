@@ -268,8 +268,8 @@ onMounted(() => {
             <div class="custom-period">
               <p class="label-overline">PERSONALIZADO</p>
               <div class="grid grid-cols-2 gap-2">
-                <AppDateInput v-model="dataInicio" tone="system" :max="dataFim || undefined" />
-                <AppDateInput v-model="dataFim" tone="system" :min="dataInicio || undefined" />
+                <AppDateInput v-model="dataInicio" tone="system" :disable-future="true" :max="dataFim || undefined" />
+                <AppDateInput v-model="dataFim" tone="system" :disable-future="true" :min="dataInicio || undefined" />
               </div>
               <button class="btn-apply" @click="aplicarPeriodoPersonalizado">
                 <span class="material-symbols-outlined text-sm">check_circle</span>

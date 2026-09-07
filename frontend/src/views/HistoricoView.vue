@@ -624,8 +624,8 @@ onMounted(async () => {
             </button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <AppDateInput v-model="dataInicio" tone="system" :max="dataFim || undefined" />
-            <AppDateInput v-model="dataFim" tone="system" :min="dataInicio || undefined" />
+            <AppDateInput v-model="dataInicio" tone="system" :disable-future="true" :max="dataFim || undefined" />
+            <AppDateInput v-model="dataFim" tone="system" :disable-future="true" :min="dataInicio || undefined" />
           </div>
           <button
             class="w-full py-2.5 bg-white dark:bg-surface-container-high border border-outline dark:border-outline-variant text-on-surface font-label text-[10px] font-bold tracking-widest uppercase hover:bg-surface-variant dark:hover:bg-surface-bright transition-all shadow-sm active:scale-[0.98] flex items-center justify-center gap-1.5"

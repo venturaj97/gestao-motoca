@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useMotoStore } from '@/stores/moto'
 import { useAuthStore } from '@/stores/auth'
@@ -256,8 +256,27 @@ const carregandoLancamentos = ref(false)
 const erroLancamento = ref('')
 const sucessoLancamento = ref('')
 const lancTipoFiltro = ref<TipoLancamento | 'TODOS'>('TODOS')
+const hojeIso = formatarDataIsoLocal()
 const lancDataInicio = ref(formatarDataIsoLocal())
 const lancDataFim = ref(formatarDataIsoLocal())
+
+watch(lancDataInicio, (novaData) => {
+  if (!novaData) return
+  if (novaData > hojeIso) {
+    lancDataInicio.value = hojeIso
+  } else if (lancDataFim.value && novaData > lancDataFim.value) {
+    lancDataFim.value = novaData
+  }
+})
+
+watch(lancDataFim, (novaData) => {
+  if (!novaData) return
+  if (novaData > hojeIso) {
+    lancDataFim.value = hojeIso
+  } else if (lancDataInicio.value && novaData < lancDataInicio.value) {
+    lancDataInicio.value = novaData
+  }
+})
 const lancPagina = ref(1)
 const lancTotalPaginas = ref(1)
 const lancTotal = ref(0)
@@ -678,8 +697,8 @@ onMounted(async () => {
             <button class="h-9 text-[9px] uppercase border border-outline-variant" @click="periodoRapidoLancamentos(30)">30 dias</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <AppDateInput v-model="lancDataInicio" tone="system" :max="lancDataFim || undefined" />
-            <AppDateInput v-model="lancDataFim" tone="system" :min="lancDataInicio || undefined" />
+            <AppDateInput v-model="lancDataInicio" tone="system" :disable-future="true" :max="lancDataFim || hojeIso" />
+            <AppDateInput v-model="lancDataFim" tone="system" :disable-future="true" :min="lancDataInicio || undefined" :max="hojeIso" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select v-model="lancTipoFiltro" class="tactical-input px-3.5 py-2 text-sm">

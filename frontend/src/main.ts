@@ -16,3 +16,25 @@ app.config.errorHandler = (err, _instance, info) => {
 app.use(createPinia())
 app.use(router)
 app.mount('#app')
+
+// Captura global do evento beforeinstallprompt para PWA
+declare global {
+  interface Window {
+    deferredPwaPrompt?: any
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e: Event) => {
+  e.preventDefault()
+  window.deferredPwaPrompt = e
+})
+
+// Registro do Service Worker PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('Falha ao registrar Service Worker PWA:', err)
+    })
+  })
+}
+

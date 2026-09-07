@@ -7,10 +7,12 @@ const props = withDefaults(
     tone?: 'system' | 'despesa' | 'ganho'
     min?: string
     max?: string
+    disableFuture?: boolean
     placeholder?: string
   }>(),
   {
     tone: 'system',
+    disableFuture: false,
     placeholder: 'DD/MM/AA',
   }
 )
@@ -21,6 +23,15 @@ const emit = defineEmits<{
 
 const modalAberto = ref(false)
 const inputNativeRef = ref<HTMLInputElement | null>(null)
+
+function formatarDataIso(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const dia = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${dia}`
+}
+
+const hojeIso = formatarDataIso(new Date())
 
 // Formata ISO YYYY-MM-DD para DD/MM/AA (ano com 2 dígitos)
 const dataExibicao = computed(() => {
@@ -122,10 +133,18 @@ const diasCalendario = computed(() => {
   return dias
 })
 
+const maxEfetivo = computed(() => {
+  if (props.disableFuture) {
+    if (props.max && props.max < hojeIso) return props.max
+    return hojeIso
+  }
+  return props.max
+})
+
 function ehDataDesabilitada(iso: string) {
   if (!iso) return true
   if (props.min && iso < props.min) return true
-  if (props.max && iso > props.max) return true
+  if (maxEfetivo.value && iso > maxEfetivo.value) return true
   return false
 }
 
@@ -202,7 +221,7 @@ function onNativeInput(e: Event) {
       type="date"
       :value="modelValue"
       :min="min"
-      :max="max"
+      :max="maxEfetivo"
       class="sr-only"
       tabindex="-1"
       @input="onNativeInput"
