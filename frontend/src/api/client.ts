@@ -4,6 +4,10 @@ function obterBaseUrlApi(): string {
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL
   }
+  // Em produção (build do Vite servido por Nginx/Reverse Proxy), usa sempre URL relativa
+  if (import.meta.env.PROD) {
+    return ''
+  }
   // Se a página for carregada via HTTPS (ex: túnel Cloudflare), usamos URL relativa para passar pelo proxy do Vite e evitar Mixed Content
   if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
     return ''
