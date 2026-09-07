@@ -383,12 +383,14 @@ function aplicarPeriodoRapido(modo: Exclude<ModoPeriodo, 'PERSONALIZADO'>): void
   }
   if (modo === 'SEMANA') {
     dataInicio.value = formatarDataIso(obterInicioSemanaAtual())
-    dataFim.value = formatarDataIso(obterFimSemanaAtual())
+    const fimSemana = obterFimSemanaAtual()
+    dataFim.value = formatarDataIso(fimSemana > hoje ? hoje : fimSemana)
     carregarTransacoes(1)
     return
   }
   dataInicio.value = formatarDataIso(obterInicioMesAtual())
-  dataFim.value = formatarDataIso(obterFimMesAtual())
+  const fimMes = obterFimMesAtual()
+  dataFim.value = formatarDataIso(fimMes > hoje ? hoje : fimMes)
   carregarTransacoes(1)
 }
 

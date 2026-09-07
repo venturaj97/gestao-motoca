@@ -2,6 +2,15 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
+const apiProxy = {
+  target: 'http://localhost:8000',
+  bypass(req: any) {
+    if (req.headers.accept?.includes('text/html')) {
+      return '/index.html'
+    }
+  },
+}
+
 export default defineConfig({
   plugins: [vue()],
   resolve: {
@@ -14,21 +23,21 @@ export default defineConfig({
     port: 5173,
     allowedHosts: true,
     proxy: {
-      '/auth': 'http://localhost:8000',
-      '/usuarios': 'http://localhost:8000',
-      '/motos': 'http://localhost:8000',
-      '/categorias': 'http://localhost:8000',
-      '/lancamentos': 'http://localhost:8000',
-      '/abastecimentos': 'http://localhost:8000',
-      '/manutencoes': 'http://localhost:8000',
-      '/indicadores': 'http://localhost:8000',
-      '/metas': 'http://localhost:8000',
-      '/cofres': 'http://localhost:8000',
-      '/visao-mes': 'http://localhost:8000',
-      '/inteligencia': 'http://localhost:8000',
-      '/assinaturas': 'http://localhost:8000',
-      '/saude': 'http://localhost:8000',
-      '/webhook': 'http://localhost:8000',
+      '/auth': apiProxy,
+      '/usuarios': apiProxy,
+      '/motos': apiProxy,
+      '/categorias': apiProxy,
+      '/lancamentos': apiProxy,
+      '/abastecimentos': apiProxy,
+      '/manutencoes': apiProxy,
+      '/indicadores': apiProxy,
+      '/metas': apiProxy,
+      '/cofres': apiProxy,
+      '/visao-mes': apiProxy,
+      '/inteligencia': apiProxy,
+      '/assinaturas': apiProxy,
+      '/saude': apiProxy,
+      '/webhook': apiProxy,
     },
   },
 })

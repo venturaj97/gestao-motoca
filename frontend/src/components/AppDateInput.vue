@@ -22,7 +22,6 @@ const emit = defineEmits<{
 }>()
 
 const modalAberto = ref(false)
-const inputNativeRef = ref<HTMLInputElement | null>(null)
 
 function formatarDataIso(d: Date): string {
   const y = d.getFullYear()
@@ -80,16 +79,8 @@ function fecharModal() {
   modalAberto.value = false
 }
 
-// Tentativa de abrir o seletor nativo no desktop se suportado
+// Abre o seletor em modal personalizado tático (garantindo desativação visual e bloqueio de datas futuras)
 function abrirPickerOuModal() {
-  if (inputNativeRef.value && 'showPicker' in inputNativeRef.value) {
-    try {
-      inputNativeRef.value.showPicker()
-      return
-    } catch {
-      // Fallback para o modal se o picker nativo falhar ou for bloqueado
-    }
-  }
   abrirModal()
 }
 
@@ -190,10 +181,16 @@ function selecionarEsteMes() {
 }
 
 function onNativeInput(e: Event) {
-  const val = (e.target as HTMLInputElement).value
-  if (val) {
-    emit('update:modelValue', val)
+  let val = (e.target as HTMLInputElement).value
+  if (!val) return
+  if (ehDataDesabilitada(val)) {
+    if (maxEfetivo.value && val > maxEfetivo.value) {
+      val = maxEfetivo.value
+    } else if (props.min && val < props.min) {
+      val = props.min
+    }
   }
+  emit('update:modelValue', val)
 }
 </script>
 
@@ -217,7 +214,6 @@ function onNativeInput(e: Event) {
 
     <!-- Input Nativo Oculto (compatibilidade e acessibilidade) -->
     <input
-      ref="inputNativeRef"
       type="date"
       :value="modelValue"
       :min="min"

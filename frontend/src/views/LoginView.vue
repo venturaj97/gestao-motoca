@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { login } from '@/api/auth'
 import { solicitarRecuperacao, redefinirSenha } from '@/api/recuperacao'
+import InstallPwaBanner from '@/components/InstallPwaBanner.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -124,7 +125,10 @@ async function handleLogin() {
     </header>
 
     <!-- Form Card -->
-    <main class="flex-grow flex items-center justify-center px-4 sm:px-6 py-4 sm:py-8">
+    <main class="flex-grow flex flex-col items-center justify-center px-4 sm:px-6 py-4 sm:py-8">
+      <div class="w-full max-w-md">
+        <InstallPwaBanner />
+      </div>
       <div class="w-full max-w-md bg-surface-container-low p-6 sm:p-8 relative">
 
         <!-- Tactical corner accent -->

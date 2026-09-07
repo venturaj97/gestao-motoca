@@ -216,4 +216,22 @@
            border-l-2 border-outline-variant transition-all active:scale-[0.98]
            hover:bg-surface-bright;
   }
+
+  /* Prevenção de seleção acidental e remoção do Touch to Search do Chrome no Android */
+  *, *::before, *::after {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body, button, a, nav, header, footer, label, span, p, h1, h2, h3, h4, h5, h6, table, tr, td, th {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Permite seleção de texto apenas onde o usuário digita ou precisa copiar */
+  input, textarea, [contenteditable="true"], .selectable-text {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
+

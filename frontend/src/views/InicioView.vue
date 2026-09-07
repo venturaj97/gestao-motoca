@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import InstallPwaBanner from '@/components/InstallPwaBanner.vue'
 
 const router = useRouter()
 
@@ -32,7 +33,7 @@ const recursos = [
     <section class="relative overflow-hidden border-b border-outline-variant/60">
       <div class="absolute inset-0 bg-gradient-to-br from-primary-container/10 via-background to-surface-container-low opacity-80 pointer-events-none"></div>
 
-      <header class="relative z-10 flex items-center justify-between px-6 py-6 max-w-6xl mx-auto w-full">
+      <header class="relative z-10 flex items-center justify-between px-6 pt-8 pb-6 pr-16 sm:pr-6 max-w-6xl mx-auto w-full">
         <div class="flex items-center gap-3">
           <div class="h-10 w-10 bg-primary-container text-on-primary-fixed flex items-center justify-center shadow-md">
             <span class="material-symbols-outlined text-2xl">two_wheeler</span>
@@ -56,6 +57,10 @@ const recursos = [
           ENTRAR
         </button>
       </header>
+
+      <div class="relative z-10 px-6 max-w-6xl mx-auto w-full">
+        <InstallPwaBanner />
+      </div>
 
       <div class="relative z-10 px-6 py-12 sm:py-20 max-w-6xl mx-auto w-full">
         <div class="max-w-2xl space-y-6">
