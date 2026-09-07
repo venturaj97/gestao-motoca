@@ -368,7 +368,7 @@ async function assinar() {
               : 'text-slate-400 hover:text-slate-200'
           ]"
         >
-          <span>⚡ InfinitePay (Pix / Crédito)</span>
+          <span>⚡Pix / Crédito</span>
         </button>
         <button
           type="button"
@@ -380,7 +380,7 @@ async function assinar() {
               : 'text-slate-400 hover:text-slate-200'
           ]"
         >
-          <span>💳 Cartão (Stripe)</span>
+          <span>💳 Google Pay e Apple Pay</span>
         </button>
       </div>
 

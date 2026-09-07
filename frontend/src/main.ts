@@ -8,7 +8,7 @@ const app = createApp(App)
 
 app.config.errorHandler = (err, _instance, info) => {
   console.error('Erro global capturado:', err, info)
-  if (router.currentRoute.value.name !== 'erro') {
+  if (!import.meta.env.DEV && router.currentRoute.value.name !== 'erro') {
     router.push({ name: 'erro' })
   }
 }

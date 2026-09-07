@@ -6,6 +6,7 @@ import AppDateInput from '@/components/AppDateInput.vue'
 const props = defineProps<{
   show: boolean
   kmAtual: number
+  iniciarComTrocaOleo?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -37,7 +38,7 @@ watch(
   (val) => {
     if (val) {
       novoKm.value = props.kmAtual || ''
-      trocouOleo.value = false
+      trocouOleo.value = props.iniciarComTrocaOleo ?? false
       valorOleo.value = ''
       oficina.value = ''
       dataLancamento.value = obterDataHojeIso()

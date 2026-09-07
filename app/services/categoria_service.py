@@ -9,8 +9,14 @@ TIPOS_VALIDOS = {"GANHO", "DESPESA"}
 GRUPOS_DESPESA_VALIDOS = {"GERAL", "MANUTENCAO", "ABASTECIMENTO", "IMPOSTO"}
 
 CATEGORIAS_PADRAO = [
-    {"nome": "Entrega (App)", "tipo": "GANHO", "grupo_despesa": None},
+    {"nome": "iFood", "tipo": "GANHO", "grupo_despesa": None},
+    {"nome": "Uber Moto", "tipo": "GANHO", "grupo_despesa": None},
+    {"nome": "99Moto", "tipo": "GANHO", "grupo_despesa": None},
+    {"nome": "Rappi", "tipo": "GANHO", "grupo_despesa": None},
+    {"nome": "Zé Delivery", "tipo": "GANHO", "grupo_despesa": None},
     {"nome": "Passageiro", "tipo": "GANHO", "grupo_despesa": None},
+    {"nome": "Particular", "tipo": "GANHO", "grupo_despesa": None},
+    {"nome": "Entrega (App)", "tipo": "GANHO", "grupo_despesa": None},
     {"nome": "Outros", "tipo": "GANHO", "grupo_despesa": None},
     {"nome": "Almoco", "tipo": "DESPESA", "grupo_despesa": "GERAL"},
     {"nome": "Cafe", "tipo": "DESPESA", "grupo_despesa": "GERAL"},
@@ -63,6 +69,7 @@ def garantir_categorias_iniciais_usuario(db: Session, usuario_id: int) -> None:
                 nome=cat["nome"],
                 tipo=cat["tipo"],
                 grupo_despesa=cat["grupo_despesa"],
+                ativo=True,
             )
         )
 

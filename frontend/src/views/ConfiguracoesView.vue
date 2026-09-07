@@ -89,11 +89,14 @@ const erroMoto = ref('')
 const sucessoMoto = ref('')
 const kmAtual = ref('')
 const cor = ref('')
+const intervaloOleo = ref('1500')
+const intervalosSugeridos = [1000, 1500, 2000, 3000, 5000]
 
 function iniciarEdicaoMoto() {
   if (!moto.value) return
   kmAtual.value = moto.value.km_atual?.toString() ?? ''
   cor.value = moto.value.cor ?? ''
+  intervaloOleo.value = moto.value.intervalo_troca_oleo_km?.toString() ?? '1500'
   editandoMoto.value = true
   erroMoto.value = ''
 }
@@ -114,11 +117,18 @@ async function salvarMoto() {
     return
   }
 
+  const intervalo = intervaloOleo.value ? parseInt(intervaloOleo.value, 10) : undefined
+  if (intervaloOleo.value && (isNaN(intervalo!) || intervalo! < 100)) {
+    erroMoto.value = 'Intervalo de troca de óleo inválido (mínimo 100 km).'
+    return
+  }
+
   enviandoMoto.value = true
   try {
     const payload: MotoUsuarioAtualizar = {}
     if (km !== undefined) payload.km_atual = km
     if (cor.value.trim()) payload.cor = cor.value.trim()
+    if (intervalo !== undefined) payload.intervalo_troca_oleo_km = intervalo
 
     const atualizada = await atualizarMoto(moto.value.id, payload)
     const idx = motoStore.motos.findIndex(m => m.id === atualizada.id)
@@ -545,6 +555,19 @@ onMounted(async () => {
                 <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">COR</p>
                 <p class="font-label text-xs font-bold text-on-surface uppercase">{{ moto.cor || '—' }}</p>
               </div>
+
+              <div class="flex justify-between items-center">
+                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">TROCA DE ÓLEO</p>
+                <div class="text-right">
+                  <p class="font-label text-xs font-bold text-amber-400 uppercase flex items-center justify-end gap-1">
+                    <span class="material-symbols-outlined text-xs">oil_barrel</span>
+                    A cada {{ (moto.intervalo_troca_oleo_km || 1500).toLocaleString('pt-BR') }} KM
+                  </p>
+                  <p class="text-[9px] font-semibold flex items-center justify-end gap-1 mt-0.5" :class="authStore.ehPro ? 'text-emerald-400' : 'text-amber-400/90'">
+                    <span>{{ authStore.ehPro ? '🟢 Notificações ativas no PRO' : '🔒 Notificações exclusivas PRO' }}</span>
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </template>
@@ -578,6 +601,35 @@ onMounted(async () => {
           <div>
             <label class="block font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant mb-1 uppercase">COR</label>
             <input v-model="cor" type="text" placeholder="Ex: Preta, Vermelha" class="tactical-input py-2.5 px-3 text-sm" />
+          </div>
+
+          <div>
+            <label class="block font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant mb-1 uppercase">INTERVALO DA TROCA DE ÓLEO</label>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              <button
+                v-for="sug in intervalosSugeridos"
+                :key="sug"
+                type="button"
+                class="px-2.5 py-1 text-[10px] font-mono font-bold rounded border transition-all"
+                :class="intervaloOleo === String(sug) ? 'bg-amber-400 text-amber-950 border-amber-300 font-black' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:border-amber-400/50'"
+                @click="intervaloOleo = String(sug)"
+              >
+                {{ sug.toLocaleString('pt-BR') }} KM
+              </button>
+            </div>
+            <div class="relative">
+              <input v-model="intervaloOleo" type="number" min="100" placeholder="Ex: 1500" class="tactical-input py-2.5 pl-3 pr-12 text-sm" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 font-label text-on-surface-variant text-xs font-bold">KM</span>
+            </div>
+            <p class="text-[10px] text-on-surface-variant/70 mt-1">Defina a cada quantos km você costuma trocar o óleo (ex: 1.000, 1.500, 2.000 ou 3.000 km).</p>
+            <p v-if="authStore.ehPro" class="text-[10px] text-emerald-400 mt-1.5 flex items-center gap-1">
+              <span class="material-symbols-outlined text-xs">check_circle</span>
+              Como assinante PRO, você recebe notificações automáticas no painel quando estiver próximo desta marca.
+            </p>
+            <p v-else class="text-[10px] text-amber-300/90 mt-1.5 flex items-center gap-1">
+              <span class="material-symbols-outlined text-xs">workspace_premium</span>
+              Dica: O alerta e notificação de troca de óleo ao atingir esta marca é exclusivo do Plano PRO.
+            </p>
           </div>
 
           <div class="grid grid-cols-2 gap-2 pt-1">

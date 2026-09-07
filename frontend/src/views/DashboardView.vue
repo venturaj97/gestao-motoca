@@ -4,11 +4,13 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useMotoStore } from '@/stores/moto'
 import { obterVisaoMes } from '@/api/visaoMes'
-import type { VisaoMesResposta } from '@/types'
+import { obterHistoricoKm } from '@/api/motos'
+import type { VisaoMesResposta, MotoHistoricoKmResumo } from '@/types'
 import AppDateInput from '@/components/AppDateInput.vue'
 import ConfirmarEmailBanner from '@/components/ConfirmarEmailBanner.vue'
 import NotificacaoUsuarioFreeBanner from '@/components/NotificacaoUsuarioFreeBanner.vue'
 import AtualizarKmModal from '@/components/AtualizarKmModal.vue'
+import GuiaPrimeiroAcesso from '@/components/GuiaPrimeiroAcesso.vue'
 import AppLayout from '@/components/AppLayout.vue'
 
 const router    = useRouter()
@@ -20,12 +22,22 @@ const visao          = ref<VisaoMesResposta | null>(null)
 const carregando     = ref(true)
 const erroCarregar   = ref('')
 const modalKmVisivel = ref(false)
+const modalKmIniciarComOleo = ref(false)
+
+const telemetriaMoto = ref<MotoHistoricoKmResumo | null>(null)
+const carregandoTelemetria = ref(false)
 
 type ModoPeriodo = 'HOJE' | 'SEMANA' | 'MES' | 'PERSONALIZADO'
 
 const modoPeriodo = ref<ModoPeriodo>('HOJE')
 const dataInicio  = ref('')
 const dataFim     = ref('')
+
+const kmRestantesOleo = computed(() => telemetriaMoto.value?.previsao_troca_oleo_km ?? null)
+const diasRestantesOleo = computed(() => telemetriaMoto.value?.previsao_troca_oleo_dias ?? null)
+const intervaloOleoConfigurado = computed(() => motoStore.motoAtiva?.intervalo_troca_oleo_km || 1500)
+const alertaOleoUrgente = computed(() => kmRestantesOleo.value !== null && kmRestantesOleo.value <= 300)
+const alertaOleoVencido = computed(() => kmRestantesOleo.value !== null && kmRestantesOleo.value <= 0)
 
 // ── Dados derivados ───────────────────────────────────────────
 const primeiroNome = computed(() => {
@@ -67,6 +79,12 @@ const saldoPositivo = computed(() => {
 })
 
 const alertas = computed(() => visao.value?.resumo_executivo ?? [])
+
+const totalLancamentosAprox = computed(() => {
+  const g = parseFloat(visao.value?.ganho?.total_periodo ?? '0')
+  const d = parseFloat(visao.value?.despesa?.total_periodo ?? '0')
+  return (g > 0 || d > 0) ? 1 : 0
+})
 
 const tituloSaldo = computed(() => {
   if (modoPeriodo.value === 'HOJE') return 'SALDO DE HOJE'
@@ -187,7 +205,41 @@ async function carregar() {
   }
 }
 
-onMounted(() => {
+async function carregarTelemetriaMoto() {
+  if (!motoStore.motoAtiva?.id) {
+    telemetriaMoto.value = null
+    return
+  }
+  try {
+    carregandoTelemetria.value = true
+    telemetriaMoto.value = await obterHistoricoKm(motoStore.motoAtiva.id)
+  } catch {
+    telemetriaMoto.value = null
+  } finally {
+    carregandoTelemetria.value = false
+  }
+}
+
+function abrirModalTrocaOleo() {
+  modalKmIniciarComOleo.value = true
+  modalKmVisivel.value = true
+}
+
+function abrirModalKmNormal() {
+  modalKmIniciarComOleo.value = false
+  modalKmVisivel.value = true
+}
+
+async function onKmSalvo() {
+  await carregar()
+  await carregarTelemetriaMoto()
+}
+
+onMounted(async () => {
+  if (!motoStore.carregado) {
+    await motoStore.carregarMotos()
+  }
+  carregarTelemetriaMoto()
   aplicarPeriodoRapido('HOJE')
 })
 </script>
@@ -199,6 +251,9 @@ onMounted(() => {
       <!-- Banners de Notificação no topo da Página Inicial -->
       <ConfirmarEmailBanner />
       <NotificacaoUsuarioFreeBanner />
+      <GuiaPrimeiroAcesso
+        :total-lancamentos="totalLancamentosAprox"
+      />
 
       <!-- ══ Cabeçalho da página ═════════════════════════════ -->
       <section class="page-header">
@@ -224,10 +279,116 @@ onMounted(() => {
               </p>
             </div>
           </div>
-          <button class="btn-km" @click="modalKmVisivel = true">
+          <button class="btn-km" @click="abrirModalKmNormal">
             <span class="material-symbols-outlined text-xs">edit</span>
             ATUALIZAR KM
           </button>
+        </div>
+      </section>
+
+      <!-- ══ Notificação / Alerta de Troca de Óleo ═══════════ -->
+      <section v-if="motoAtiva" class="mb-4">
+        <!-- CASO 1: Usuário PRO (Alertas Inteligentes Ativos) -->
+        <div
+          v-if="auth.ehPro"
+          class="rounded-xl border p-3.5 sm:p-4 shadow-sm transition-all"
+          :class="alertaOleoVencido
+            ? 'bg-red-500/15 border-red-500/40 text-red-100'
+            : alertaOleoUrgente
+              ? 'bg-amber-500/15 border-amber-500/40 text-amber-100'
+              : 'bg-surface-container border-outline-variant/30 text-on-surface'"
+        >
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3">
+              <div
+                class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border"
+                :class="alertaOleoVencido
+                  ? 'bg-red-500/20 border-red-500/40 text-red-400'
+                  : alertaOleoUrgente
+                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
+                    : 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'"
+              >
+                <span class="material-symbols-outlined text-lg">oil_barrel</span>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 mb-0.5">
+                  <span
+                    class="px-2 py-0.5 text-[9px] font-black uppercase rounded-full border"
+                    :class="alertaOleoVencido
+                      ? 'bg-red-500/30 text-red-200 border-red-500/50'
+                      : alertaOleoUrgente
+                        ? 'bg-amber-500/30 text-amber-200 border-amber-500/50'
+                        : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'"
+                  >
+                    PRO ⭐ {{ alertaOleoVencido ? 'CRÍTICO' : alertaOleoUrgente ? 'ALERTA DE MANUTENÇÃO' : 'MOTOR PROTEGIDO' }}
+                  </span>
+                  <span class="font-label text-[10px] uppercase tracking-wider opacity-70">
+                    A cada {{ intervaloOleoConfigurado.toLocaleString('pt-BR') }} KM
+                  </span>
+                </div>
+
+                <p v-if="kmRestantesOleo !== null && kmRestantesOleo <= 0" class="text-xs sm:text-sm font-headline font-bold text-red-300">
+                  🚨 Troca de óleo VENCIDA há {{ Math.abs(kmRestantesOleo).toLocaleString('pt-BR') }} KM! Troque o óleo imediatamente para proteger o motor.
+                </p>
+                <p v-else-if="kmRestantesOleo !== null && alertaOleoUrgente" class="text-xs sm:text-sm font-headline font-bold text-amber-200">
+                  ⚠️ Faltam apenas {{ kmRestantesOleo.toLocaleString('pt-BR') }} KM para a troca de óleo
+                  <span v-if="diasRestantesOleo !== null" class="font-normal opacity-80">(~{{ diasRestantesOleo }} dias no seu ritmo)</span>.
+                </p>
+                <p v-else-if="kmRestantesOleo !== null" class="text-xs text-on-surface-variant">
+                  Óleo em dia: restam <strong class="text-emerald-400">{{ kmRestantesOleo.toLocaleString('pt-BR') }} KM</strong> para a próxima revisão preventiva.
+                </p>
+                <p v-else class="text-xs text-on-surface-variant">
+                  Registre a 1ª troca de óleo da moto para ativar as previsões automáticas de quilometragem.
+                </p>
+              </div>
+            </div>
+
+            <button
+              v-if="kmRestantesOleo === null || alertaOleoUrgente"
+              type="button"
+              class="h-8 px-3 rounded-lg text-[10px] font-headline font-black uppercase tracking-wider flex items-center justify-center gap-1 shrink-0 w-full sm:w-auto cursor-pointer transition-all shadow-xs"
+              :class="alertaOleoVencido
+                ? 'bg-red-600 hover:bg-red-500 text-white'
+                : 'bg-amber-500 hover:bg-amber-400 text-slate-950'"
+              @click="abrirModalTrocaOleo"
+            >
+              <span class="material-symbols-outlined text-sm">oil_barrel</span>
+              <span>Registrar Troca</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- CASO 2: Usuário FREE (Incentivo PRO) -->
+        <div
+          v-else
+          class="relative overflow-hidden rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-slate-900/90 to-slate-950 p-3.5 sm:p-4 shadow-sm"
+        >
+          <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3">
+              <div class="h-9 w-9 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-lg">oil_barrel</span>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 mb-0.5">
+                  <span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[9px] font-black uppercase text-amber-300 border border-amber-500/30">
+                    EXCLUSIVO PRO ⭐
+                  </span>
+                  <span class="text-xs font-bold text-white uppercase tracking-tight">Alertas de Troca de Óleo</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-300 leading-snug max-w-xl">
+                  Evite quebras caras no motor! O Plano PRO calcula o ritmo do seu odômetro e avisa com antecedência o momento exato de trocar o óleo (a cada {{ intervaloOleoConfigurado.toLocaleString('pt-BR') }} KM).
+                </p>
+              </div>
+            </div>
+
+            <router-link
+              to="/configuracoes?aba=PLANO"
+              class="h-8 px-3 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-headline font-black text-[10px] uppercase shadow hover:from-amber-300 hover:to-yellow-400 transition-all flex items-center justify-center gap-1 shrink-0 w-full sm:w-auto"
+            >
+              <span>Ativar no PRO ⭐</span>
+              <span class="material-symbols-outlined text-xs">arrow_forward</span>
+            </router-link>
+          </div>
         </div>
       </section>
 
@@ -235,8 +396,9 @@ onMounted(() => {
       <AtualizarKmModal
         :show="modalKmVisivel"
         :km-atual="motoAtiva?.km_atual ?? 0"
+        :iniciar-com-troca-oleo="modalKmIniciarComOleo"
         @close="modalKmVisivel = false"
-        @salvo="carregar"
+        @salvo="onKmSalvo"
       />
 
       <!-- ══ Grid Principal Desktop ══════════════════════════ -->

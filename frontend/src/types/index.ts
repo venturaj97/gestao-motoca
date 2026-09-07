@@ -71,6 +71,7 @@ export interface MotoUsuarioResposta {
   origem_dados: string
   km_atual: number
   cor: string | null
+  intervalo_troca_oleo_km?: number
   ativa: boolean
 }
 
@@ -105,6 +106,7 @@ export interface MotoAtualizarKmEntrada {
 export interface MotoUsuarioAtualizar {
   km_atual?: number
   cor?: string
+  intervalo_troca_oleo_km?: number
   ativa?: boolean
   marca_manual?: string
   modelo_manual?: string

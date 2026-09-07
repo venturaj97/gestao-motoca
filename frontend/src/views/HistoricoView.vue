@@ -15,6 +15,8 @@ import type {
 import AppDateInput from '@/components/AppDateInput.vue'
 import EditarLancamentoModal from '@/components/EditarLancamentoModal.vue'
 import AppLayout from '@/components/AppLayout.vue'
+import { exportarExtratoPdf } from '@/utils/extrato_pdf'
+import { exportarExtratoCsv } from '@/utils/extrato_csv'
 
 const router   = useRouter()
 const motoStore = useMotoStore()
@@ -549,9 +551,81 @@ function ehNegativo(valorStr: string): boolean {
   return parseFloat(valorStr) < 0
 }
 
+// ── Exportação em PDF & CSV ──────────────────────────────────────
+const exportando = ref(false)
+const modalProExportacao = ref(false)
 
+async function obterTodosLancamentosPeriodo(): Promise<LancamentoResposta[]> {
+  if (totalRegistros.value <= lancamentos.value.length) {
+    return lancamentos.value
+  }
+  try {
+    const res = await listarLancamentos({
+      tipo: filtroTipo.value === 'TODOS' ? undefined : filtroTipo.value,
+      data_inicio: dataInicio.value || undefined,
+      data_fim: dataFim.value || undefined,
+      categoria_nome: filtroCategoriaNome.value || undefined,
+      busca: filtroBusca.value || undefined,
+      limite: 2000,
+    })
+    return res.itens
+  } catch {
+    return lancamentos.value
+  }
+}
+
+async function handleExportarPdf() {
+  if (!authStore.ehPro) {
+    modalProExportacao.value = true
+    return
+  }
+  exportando.value = true
+  try {
+    const todos = await obterTodosLancamentosPeriodo()
+    const motoDesc = motoStore.motoAtiva
+      ? [motoStore.motoAtiva.marca_manual, motoStore.motoAtiva.modelo_manual, motoStore.motoAtiva.placa ? `(${motoStore.motoAtiva.placa})` : '']
+          .filter(Boolean)
+          .join(' ')
+      : 'Geral'
+
+    await exportarExtratoPdf({
+      lancamentos: todos,
+      nomeUsuario: authStore.usuario?.nome || '',
+      motoDescricao: motoDesc,
+      periodoTexto: faixaPeriodo.value || 'Período Completo',
+    })
+  } finally {
+    exportando.value = false
+  }
+}
+
+async function handleExportarCsv() {
+  if (!authStore.ehPro) {
+    modalProExportacao.value = true
+    return
+  }
+  exportando.value = true
+  try {
+    const todos = await obterTodosLancamentosPeriodo()
+    const motoDesc = motoStore.motoAtiva
+      ? [motoStore.motoAtiva.marca_manual, motoStore.motoAtiva.modelo_manual, motoStore.motoAtiva.placa ? `(${motoStore.motoAtiva.placa})` : '']
+          .filter(Boolean)
+          .join(' ')
+      : 'Geral'
+
+    exportarExtratoCsv({
+      lancamentos: todos,
+      nomeUsuario: authStore.usuario?.nome || '',
+      motoDescricao: motoDesc,
+      periodoTexto: faixaPeriodo.value || 'Período Completo',
+    })
+  } finally {
+    exportando.value = false
+  }
+}
 
 onMounted(async () => {
+  localStorage.setItem('gm_extrato_consultado', 'true')
   if (!motoStore.carregado) await motoStore.carregarMotos()
   aplicarPeriodoRapido('HOJE')
 })
@@ -757,22 +831,52 @@ onMounted(async () => {
           </button>
         </div>
 
-        <!-- Cabeçalho da Lista -->
-        <div class="flex justify-between items-center py-1">
+        <!-- Cabeçalho da Lista & Ações de Exportação -->
+        <div class="flex flex-wrap items-center justify-between gap-2 py-1">
           <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
             {{ totalRegistros }} REGISTRO{{ totalRegistros !== 1 ? 'S' : '' }}
           </p>
-          <button
-            v-if="lancamentosFiltrados.length > 1 || modoSelecao"
-            class="h-7 px-2.5 flex items-center gap-1 font-label text-[9px] font-bold tracking-widest uppercase border transition-colors"
-            :class="modoSelecao
-              ? 'bg-red-600 text-white border-red-600'
-              : 'bg-surface-container border-outline-variant text-on-surface-variant hover:bg-surface-bright'"
-            @click="toggleModoSelecao"
-          >
-            <span class="material-symbols-outlined text-xs">{{ modoSelecao ? 'close' : 'delete_sweep' }}</span>
-            {{ modoSelecao ? 'CANCELAR' : 'APAGAR VÁRIOS' }}
-          </button>
+
+          <div class="flex items-center gap-1.5">
+            <!-- Botão Exportar CSV/Excel -->
+            <button
+              type="button"
+              :disabled="exportando || (authStore.ehPro && !lancamentos.length)"
+              class="h-7 px-2 flex items-center gap-1 font-label text-[9px] font-bold tracking-widest uppercase border border-outline-variant bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all disabled:opacity-40 cursor-pointer"
+              title="Exportar para Excel / CSV"
+              @click="handleExportarCsv"
+            >
+              <span class="material-symbols-outlined text-xs text-emerald-500">table_chart</span>
+              <span class="hidden sm:inline">EXCEL</span>
+              <span class="sm:hidden">CSV</span>
+              <span v-if="!authStore.ehPro" class="text-[8px] bg-amber-400/20 text-amber-300 px-1 rounded font-black">PRO</span>
+            </button>
+
+            <!-- Botão Exportar PDF -->
+            <button
+              type="button"
+              :disabled="exportando || (authStore.ehPro && !lancamentos.length)"
+              class="h-7 px-2 flex items-center gap-1 font-label text-[9px] font-bold tracking-widest uppercase border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-all disabled:opacity-40 cursor-pointer"
+              title="Gerar Relatório em PDF com Logo"
+              @click="handleExportarPdf"
+            >
+              <span class="material-symbols-outlined text-xs">picture_as_pdf</span>
+              <span>PDF</span>
+              <span v-if="!authStore.ehPro" class="text-[8px] bg-amber-400/20 text-amber-300 px-1 rounded font-black">PRO</span>
+            </button>
+
+            <button
+              v-if="lancamentosFiltrados.length > 1 || modoSelecao"
+              class="h-7 px-2 flex items-center gap-1 font-label text-[9px] font-bold tracking-widest uppercase border transition-colors"
+              :class="modoSelecao
+                ? 'bg-red-600 text-white border-red-600'
+                : 'bg-surface-container border-outline-variant text-on-surface-variant hover:bg-surface-bright'"
+              @click="toggleModoSelecao"
+            >
+              <span class="material-symbols-outlined text-xs">{{ modoSelecao ? 'close' : 'delete_sweep' }}</span>
+              {{ modoSelecao ? 'CANCELAR' : 'APAGAR' }}
+            </button>
+          </div>
         </div>
 
         <!-- Barra Flutuante de Ações Dinâmica (quando modoSelecao ativo) -->
@@ -1466,6 +1570,29 @@ onMounted(async () => {
       @fechar="modalEdicaoVisivel = false"
       @salvo="carregarTransacoes"
     />
+
+    <!-- Modal Paywall PRO para Exportação de Relatórios -->
+    <div
+      v-if="modalProExportacao"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200"
+      @click.self="modalProExportacao = false"
+    >
+      <div class="relative w-full max-w-md bg-surface-container p-5 rounded-2xl border border-amber-500/40 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+        <button
+          type="button"
+          class="btn-fechar-export-pro absolute right-3 top-3 w-8 h-8 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant flex items-center justify-center transition-colors cursor-pointer z-20"
+          title="Fechar"
+          @click="modalProExportacao = false"
+        >
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+
+        <OverlayAssinaturaPro
+          titulo="Comprovante de Renda & Extrato PRO"
+          descricao="Exporte relatórios em PDF com logo oficial e planilhas em Excel/CSV para comprovação de renda em financiamentos, aluguel, bancos e declaração MEI."
+        />
+      </div>
+    </div>
   </div>
   </AppLayout>
 </template>

@@ -51,6 +51,7 @@ class MotoUsuario(Base):
 
     km_atual = Column(Integer, nullable=False, default=0)
     cor = Column(String(40), nullable=True)
+    intervalo_troca_oleo_km = Column(Integer, nullable=False, server_default="1500", default=1500)
 
     # Varias motos podem estar ativas ao mesmo tempo; novas entram ativas por padrao
     ativa = Column(Boolean, nullable=False, server_default="true", default=True)

@@ -27,6 +27,7 @@ class MotoUsuarioResposta(BaseModel):
     origem_dados: str
     km_atual: int
     cor: Optional[str]
+    intervalo_troca_oleo_km: int = 1500
     ativa: bool = True
 
     class Config:
@@ -42,6 +43,7 @@ class MotoUsuarioAtualizar(BaseModel):
     """Campos opcionais; envie apenas o que deseja alterar."""
     km_atual: Optional[int] = Field(default=None, ge=0)
     cor: Optional[str] = Field(default=None, max_length=40)
+    intervalo_troca_oleo_km: Optional[int] = Field(default=None, ge=100)
     ativa: Optional[bool] = None
 
     marca_manual: Optional[str] = Field(default=None, max_length=80)

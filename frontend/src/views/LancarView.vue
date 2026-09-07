@@ -105,6 +105,42 @@ async function handleCriarCategoria() {
   }
 }
 
+const appsRapidos = [
+  { nome: 'iFood', icone: '🍔' },
+  { nome: 'Uber Moto', icone: '🚗' },
+  { nome: '99Moto', icone: '🟡' },
+  { nome: 'Rappi', icone: '🛵' },
+  { nome: 'Zé Delivery', icone: '🍺' },
+  { nome: 'Particular', icone: '👤' },
+  { nome: 'Passageiro', icone: '👥' },
+]
+
+async function selecionarAppRapido(nome: string) {
+  const existente = categorias.value.find(
+    c => c.tipo === 'GANHO' && c.nome.toLowerCase() === nome.toLowerCase(),
+  )
+  if (existente) {
+    categoriaUnicaId.value = existente.id
+  } else {
+    try {
+      const novaCat = await criarCategoria({
+        nome,
+        tipo: 'GANHO',
+      })
+      categorias.value.push(novaCat)
+      categoriaUnicaId.value = novaCat.id
+    } catch {
+      // silencioso se já existir em processamento concorrente
+    }
+  }
+}
+
+function isAppSelecionado(nome: string): boolean {
+  if (!categoriaUnicaId.value) return false
+  const cat = categorias.value.find(c => c.id === categoriaUnicaId.value)
+  return !!cat && cat.nome.toLowerCase() === nome.toLowerCase()
+}
+
 const MAX_VALOR_CENTAVOS = 99_999_999
 const MAX_DIGITOS_VALOR  = String(MAX_VALOR_CENTAVOS).length
 
@@ -484,6 +520,28 @@ onMounted(carregar)
               >ONTEM</button>
             </div>
             <LancarDateInput v-model="dataLancamento" :tone="tipo === 'DESPESA' ? 'despesa' : 'ganho'" />
+          </div>
+
+          <!-- Seleção Rápida por App / Plataforma (apenas para GANHO) -->
+          <div v-if="tipo === 'GANHO' && !carregando" class="space-y-2">
+            <label class="block font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant uppercase">
+              SELEÇÃO RÁPIDA POR APLICATIVO
+            </label>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="app in appsRapidos"
+                :key="app.nome"
+                type="button"
+                class="px-2.5 py-1.5 text-xs font-bold rounded-lg border transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                :class="isAppSelecionado(app.nome)
+                  ? 'bg-primary-container text-on-primary-fixed border-primary-container shadow-md ring-1 ring-primary-container font-black'
+                  : 'bg-surface-container text-on-surface-variant border-outline-variant hover:border-primary-container/40'"
+                @click="selecionarAppRapido(app.nome)"
+              >
+                <span>{{ app.icone }}</span>
+                <span>{{ app.nome }}</span>
+              </button>
+            </div>
           </div>
 
           <!-- Categoria -->

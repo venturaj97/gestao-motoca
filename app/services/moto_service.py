@@ -201,6 +201,8 @@ def atualizar_moto_usuario(
         moto.km_atual = dados.km_atual
     if dados.cor is not None:
         moto.cor = dados.cor
+    if dados.intervalo_troca_oleo_km is not None:
+        moto.intervalo_troca_oleo_km = dados.intervalo_troca_oleo_km
     if dados.ativa is not None:
         moto.ativa = dados.ativa
 
@@ -703,11 +705,12 @@ def obter_historico_km(
     previsao_km = None
     previsao_dias = None
     if ultima_troca and ultima_troca.km_atual:
-        proximo_km = ultima_troca.km_atual + 3000
+        intervalo = moto.intervalo_troca_oleo_km or 1500
+        proximo_km = ultima_troca.km_atual + intervalo
         faltam_km = proximo_km - moto.km_atual
-        previsao_km = max(faltam_km, 0)
+        previsao_km = faltam_km
         if media_dia > 0:
-            previsao_dias = max(round(faltam_km / media_dia), 0)
+            previsao_dias = round(faltam_km / media_dia)
 
     return {
         "km_atual": moto.km_atual,
