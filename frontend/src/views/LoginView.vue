@@ -243,6 +243,13 @@ async function handleLogin() {
               Esqueci minha senha
             </button>
           </div>
+
+          <!-- Links Legais & Compliance -->
+          <div class="mt-6 pt-4 border-t border-outline-variant/20 flex items-center justify-center gap-3 text-[10px] font-label text-on-surface-variant uppercase tracking-wider">
+            <router-link to="/termos" class="hover:text-primary-fixed underline">Termos de Uso</router-link>
+            <span>•</span>
+            <router-link to="/privacidade" class="hover:text-primary-fixed underline">Privacidade</router-link>
+          </div>
         </div>
       </div>
     </main>

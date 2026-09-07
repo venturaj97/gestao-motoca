@@ -24,6 +24,19 @@ const router = createRouter({
       component: () => import('@/views/CadastroView.vue'),
       meta: { publica: true },
     },
+    // === Rotas de Compliance / Jurídico (LGPD & Termos) ===
+    {
+      path: '/termos',
+      name: 'termos',
+      component: () => import('@/views/TermosView.vue'),
+      meta: { livre: true },
+    },
+    {
+      path: '/privacidade',
+      name: 'privacidade',
+      component: () => import('@/views/PrivacidadeView.vue'),
+      meta: { livre: true },
+    },
 
     // === Rota de vínculo de moto (autenticada, mas pré-dashboard) ===
     {
@@ -103,8 +116,8 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
   const motoStore = useMotoStore()
 
-  // 0. Rotas de erro: permite acesso livre para usuários logados ou visitantes
-  if (to.meta.isError) return
+  // 0. Rotas de erro e rotas legais livres: permite acesso livre para todos
+  if (to.meta.isError || to.meta.livre) return
 
   // 1. Rotas públicas: redireciona logados para home
   if (to.meta.publica) {

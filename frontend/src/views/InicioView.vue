@@ -125,5 +125,16 @@ const recursos = [
         </article>
       </div>
     </section>
+
+    <!-- Footer Minimalista / Termos bem embaixo e discreto -->
+    <footer class="py-3 px-4 text-center border-t border-outline-variant/15 text-[10px] font-label text-on-surface-variant/70">
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <span>© 2026 Gestão Motoca</span>
+        <span class="opacity-30">•</span>
+        <router-link to="/termos" class="hover:text-primary-container underline transition-colors">Termos de Uso</router-link>
+        <span class="opacity-30">•</span>
+        <router-link to="/privacidade" class="hover:text-primary-container underline transition-colors">Privacidade & LGPD</router-link>
+      </div>
+    </footer>
   </main>
 </template>

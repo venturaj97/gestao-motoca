@@ -180,6 +180,13 @@ async function copiarEmail() {
             </span>
             <span>Gestão Motoca Suporte</span>
           </div>
+
+          <!-- Links Legais & Conformidade -->
+          <div class="mt-3 pt-3 border-t border-outline-variant/15 flex items-center justify-center gap-3 text-[10px] font-label text-on-surface-variant">
+            <router-link to="/termos" target="_blank" class="hover:text-primary-container underline" @click="emit('fechar')">Termos de Uso</router-link>
+            <span>•</span>
+            <router-link to="/privacidade" target="_blank" class="hover:text-primary-container underline" @click="emit('fechar')">Privacidade (LGPD)</router-link>
+          </div>
         </div>
       </div>
     </Transition>

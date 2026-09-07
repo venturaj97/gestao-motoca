@@ -428,6 +428,14 @@ async function assinar() {
           Sem taxa de entrega / endereço
         </span>
       </div>
+
+      <!-- Termos e Privacidade de Assinatura -->
+      <div class="mt-4 text-center text-[10px] text-slate-400">
+        Ao assinar, você concorda com nossos
+        <router-link to="/termos" target="_blank" class="underline text-amber-400 hover:text-amber-300">Termos de Uso</router-link>
+        e
+        <router-link to="/privacidade" target="_blank" class="underline text-amber-400 hover:text-amber-300">Política de Privacidade</router-link>.
+      </div>
     </div>
   </div>
 </template>

@@ -459,7 +459,7 @@ onMounted(async () => {
 <template>
   <AppLayout>
   <div class="bg-background text-on-surface font-body min-h-screen">
-    <main class="px-5 py-5 lg:px-8 lg:py-6 space-y-4 max-w-4xl mx-auto pb-28 lg:pb-8">
+    <main class="px-5 py-5 lg:px-8 lg:py-6 space-y-4 max-w-4xl mx-auto pb-36 lg:pb-12">
       <div>
         <p class="font-label text-[9px] font-bold tracking-[0.25em] text-on-surface-variant uppercase mb-1">CENTRO DE CONTROLE</p>
         <h2 class="font-headline font-extrabold text-3xl uppercase tracking-tight">CONFIGURAÇÕES</h2>
@@ -1014,6 +1014,17 @@ onMounted(async () => {
                 <span class="material-symbols-outlined text-sm">send</span>
                 Enviar E-mail
               </a>
+            </div>
+          </div>
+
+          <!-- Termos de Uso e Privacidade Discretos -->
+          <div class="pt-4 pb-6 border-t border-outline-variant/15 text-center text-[10px] font-label text-on-surface-variant/60">
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <span>© 2026 Gestão Motoca</span>
+              <span class="opacity-30">•</span>
+              <router-link to="/termos" class="hover:text-primary-container underline transition-colors">Termos de Uso</router-link>
+              <span class="opacity-30">•</span>
+              <router-link to="/privacidade" class="hover:text-primary-container underline transition-colors">Privacidade (LGPD)</router-link>
             </div>
           </div>
         </div>

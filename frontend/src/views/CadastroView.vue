@@ -167,8 +167,16 @@ async function handleCadastro() {
             {{ erro }}
           </div>
 
+          <!-- Termos e LGPD -->
+          <p class="font-label text-[11px] text-on-surface-variant text-center leading-relaxed pt-2">
+            Ao criar sua conta, você concorda com nossos
+            <router-link to="/termos" target="_blank" class="text-primary-container font-bold underline">Termos de Uso</router-link>
+            e
+            <router-link to="/privacidade" target="_blank" class="text-primary-container font-bold underline">Política de Privacidade</router-link>.
+          </p>
+
           <!-- Submit -->
-          <div class="pt-6">
+          <div class="pt-4">
             <button
               type="submit"
               :disabled="carregando"
