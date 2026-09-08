@@ -1056,11 +1056,11 @@ onMounted(async () => {
                 </div>
                 <div>
                   <h4 class="font-bold text-on-surface text-sm">Suporte via E-mail</h4>
-                  <p class="text-xs font-mono text-on-surface-variant truncate">joaom3ndes@gmail.com</p>
+                  <p class="text-xs font-mono text-on-surface-variant truncate">contato@gestaomotoca.com.br</p>
                 </div>
               </div>
               <a
-                href="mailto:joaom3ndes@gmail.com"
+                href="mailto:contato@gestaomotoca.com.br"
                 class="w-full text-center py-2 px-3 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
               >
                 <span class="material-symbols-outlined text-sm">send</span>

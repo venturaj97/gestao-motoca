@@ -167,8 +167,8 @@ function voltar() {
             </div>
             <div>
               <p class="text-xs font-bold uppercase tracking-wider text-on-surface">Encarregado LGPD (DPO)</p>
-              <a href="mailto:joaom3ndes@gmail.com" class="text-xs sm:text-sm font-mono text-primary-container hover:underline font-bold">
-                joaom3ndes@gmail.com
+              <a href="mailto:contato@gestaomotoca.com.br" class="text-xs sm:text-sm font-mono text-primary-container hover:underline font-bold">
+                contato@gestaomotoca.com.br
               </a>
             </div>
           </div>

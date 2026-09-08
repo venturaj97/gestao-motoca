@@ -88,7 +88,15 @@ onUnmounted(() => {
             Instalar Gestão Motoca no Celular
           </h4>
           <p v-if="ehIos && !deferredPrompt" class="font-label text-[11px] text-on-surface-variant leading-tight mt-0.5">
-            No iPhone: toque no ícone <span class="material-symbols-outlined text-xs align-middle text-primary-container">share</span> <strong>Compartilhar</strong> e selecione <strong>Adicionar à Tela de Início</strong>.
+            No iPhone: toque no ícone
+            <svg class="w-4 h-4 inline-block align-middle text-primary-container mx-0.5 -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <!-- Caixa retangular com topo aberto -->
+              <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path>
+              <!-- Seta apontando para cima -->
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+            <strong>Compartilhar</strong> e selecione <strong>Adicionar à Tela de Início</strong>.
           </p>
           <p v-else class="font-label text-[10px] text-on-surface-variant leading-tight">
             Acesse o Gestão Motoca direto da sua tela inicial como um app nativo.

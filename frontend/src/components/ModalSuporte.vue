@@ -10,7 +10,7 @@ const emit = defineEmits<{
 }>()
 
 const rawPhone = import.meta.env.VITE_SUPPORT_WHATSAPP || '5521980115136'
-const emailSuporte = import.meta.env.VITE_SUPPORT_EMAIL || 'joaom3ndes@gmail.com'
+const emailSuporte = import.meta.env.VITE_SUPPORT_EMAIL || 'contato@gestaomotoca.com.br'
 
 const copiadoEmail = ref(false)
 

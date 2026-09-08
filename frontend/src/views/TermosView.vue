@@ -129,7 +129,7 @@ function voltar() {
             <span>7.</span> Canal de Contato e Foro
           </h2>
           <p class="text-sm leading-relaxed text-on-surface-variant">
-            Para dúvidas ou solicitações a respeito destes termos, entre em contato através do e-mail oficial <a href="mailto:joaom3ndes@gmail.com" class="text-primary-container font-bold underline">joaom3ndes@gmail.com</a>. Fica eleito o foro da comarca da capital do estado de domicílio do desenvolvedor para dirimir quaisquer controvérsias decorrentes destes Termos de Uso.
+            Para dúvidas ou solicitações a respeito destes termos, entre em contato através do e-mail oficial <a href="mailto:contato@gestaomotoca.com.br" class="text-primary-container font-bold underline">contato@gestaomotoca.com.br</a>. Fica eleito o foro da comarca da capital do estado de domicílio do desenvolvedor para dirimir quaisquer controvérsias decorrentes destes Termos de Uso.
           </p>
         </section>
       </article>
