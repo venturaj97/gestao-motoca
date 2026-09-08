@@ -133,9 +133,10 @@ router.beforeEach(async (to) => {
   if (!motoStore.carregado) await motoStore.carregarMotos()
 
   // 4. Sem moto: bloqueia rotas que precisam de moto, redireciona para vincular
-  //    Exceção: rotas marcadas com semMoto (vincular-moto, cadastrar-moto)
-  //    ou rotas de auth (login, cadastro)
-  const semMotoPermitida = to.meta.semMoto || to.name === 'login' || to.name === 'cadastro'
+  //    Exceção: rotas marcadas com semMoto (vincular-moto, cadastrar-moto),
+  //    rotas de auth (login, cadastro) ou se o usuário optou por pular o vínculo
+  const pulouVincular = localStorage.getItem('gm_pulou_vincular_moto') === 'true'
+  const semMotoPermitida = to.meta.semMoto || to.name === 'login' || to.name === 'cadastro' || pulouVincular
   if (!motoStore.temMoto && !semMotoPermitida) {
     return { name: 'vincular-moto' }
   }

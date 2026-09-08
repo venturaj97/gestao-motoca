@@ -159,6 +159,7 @@ async function vincular() {
     motoStore.adicionarMoto(moto)
     // Marca como carregado para o guard não recarregar
     motoStore.carregado = true
+    localStorage.removeItem('gm_pulou_vincular_moto')
     router.push({ name: 'dashboard' })
   } catch (e: any) {
     const status = e?.response?.status
@@ -182,6 +183,11 @@ function voltar() {
     etapa.value = 'digitar'
     dadosConsulta.value = null
   }
+}
+
+function pular() {
+  localStorage.setItem('gm_pulou_vincular_moto', 'true')
+  router.push({ name: 'dashboard' })
 }
 </script>
 
@@ -393,7 +399,7 @@ function voltar() {
             <button
               class="font-label text-[11px] font-bold tracking-widest text-on-surface-variant
                      hover:text-on-surface uppercase transition-colors"
-              @click="router.push({ name: 'dashboard' })"
+              @click="pular"
             >
               Pular por enquanto →
             </button>

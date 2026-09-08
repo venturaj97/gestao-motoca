@@ -119,6 +119,7 @@ async function salvar() {
     })
     motoStore.adicionarMoto(moto)
     motoStore.carregado = true
+    localStorage.removeItem('gm_pulou_vincular_moto')
     router.push({ name: 'dashboard' })
   } catch (e: any) {
     erro.value = e?.response?.data?.detail ?? 'Erro ao salvar. Tente novamente.'

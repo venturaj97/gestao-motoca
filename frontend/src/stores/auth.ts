@@ -35,6 +35,7 @@ export const useAuthStore = defineStore('auth', () => {
     statusAssinatura.value = null
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
+    localStorage.removeItem('gm_pulou_vincular_moto')
   }
 
   async function carregarUsuario() {
