@@ -1,7 +1,9 @@
 import logging
 import smtplib
+from email.header import Header
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr, parseaddr
 
 from app.core.config import settings
 
@@ -24,7 +26,19 @@ def enviar_email_codigo_recuperacao(
         )
         return False
 
-    remetente = settings.smtp_from or settings.smtp_user
+    raw_remetente = settings.smtp_from or settings.smtp_user
+    nome, email_addr = parseaddr(raw_remetente)
+    if not email_addr:
+        email_addr = settings.smtp_user
+
+    # Formata o cabeçalho From em conformidade estrita com RFC 5322 / RFC 2047
+    if nome:
+        from_header = formataddr((str(Header(nome, "utf-8")), email_addr))
+    else:
+        from_header = email_addr
+
+    # No envelope SMTP (MAIL FROM do protocolo), deve ser estritamente o endereço de e-mail puro
+    envelope_from = email_addr
 
     html_content = f"""
     <!DOCTYPE html>
@@ -68,7 +82,7 @@ def enviar_email_codigo_recuperacao(
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = assunto
-    msg["From"] = remetente
+    msg["From"] = from_header
     msg["To"] = email_destino
 
     part_text = MIMEText(
@@ -85,13 +99,13 @@ def enviar_email_codigo_recuperacao(
         if settings.smtp_port == 465:
             with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=10) as server:
                 server.login(settings.smtp_user, settings.smtp_password)
-                server.sendmail(remetente, [email_destino], msg.as_string())
+                server.sendmail(envelope_from, [email_destino], msg.as_string())
         else:
             with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as server:
                 if settings.smtp_tls:
                     server.starttls()
                 server.login(settings.smtp_user, settings.smtp_password)
-                server.sendmail(remetente, [email_destino], msg.as_string())
+                server.sendmail(envelope_from, [email_destino], msg.as_string())
 
         logger.info(f"[SMTP SUCCESS] E-mail de recuperação enviado com sucesso para '{email_destino}'")
         return True
