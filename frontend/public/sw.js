@@ -37,6 +37,7 @@ self.addEventListener('fetch', (event) => {
 
   // Requisições para API do backend devem ser sempre Network-Only / Network-First
   if (
+    url.pathname.startsWith('/api') ||
     url.pathname.startsWith('/auth') ||
     url.pathname.startsWith('/usuarios') ||
     url.pathname.startsWith('/motos') ||
@@ -46,7 +47,10 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/metas') ||
     url.pathname.startsWith('/cofres') ||
     url.pathname.startsWith('/inteligencia') ||
-    url.pathname.startsWith('/assinaturas')
+    url.pathname.startsWith('/assinaturas') ||
+    url.pathname.startsWith('/indicadores') ||
+    url.pathname.startsWith('/visao-mes') ||
+    url.pathname.startsWith('/categorias')
   ) {
     return
   }

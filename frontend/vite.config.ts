@@ -2,12 +2,11 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
-const apiProxy = {
-  target: 'http://localhost:8000',
-  bypass(req: any) {
-    if (req.headers.accept?.includes('text/html')) {
-      return '/index.html'
-    }
+const proxyConfig = {
+  '/api': {
+    target: 'http://localhost:8000',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/api/, ''),
   },
 }
 
@@ -22,22 +21,11 @@ export default defineConfig({
     host: true,
     port: 5173,
     allowedHosts: true,
-    proxy: {
-      '/auth': apiProxy,
-      '/usuarios': apiProxy,
-      '/motos': apiProxy,
-      '/categorias': apiProxy,
-      '/lancamentos': apiProxy,
-      '/abastecimentos': apiProxy,
-      '/manutencoes': apiProxy,
-      '/indicadores': apiProxy,
-      '/metas': apiProxy,
-      '/cofres': apiProxy,
-      '/visao-mes': apiProxy,
-      '/inteligencia': apiProxy,
-      '/assinaturas': apiProxy,
-      '/saude': apiProxy,
-      '/webhook': apiProxy,
-    },
+    proxy: proxyConfig,
+  },
+  preview: {
+    host: true,
+    port: 5173,
+    proxy: proxyConfig,
   },
 })

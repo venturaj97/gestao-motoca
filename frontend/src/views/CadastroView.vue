@@ -10,6 +10,7 @@ const authStore = useAuthStore()
 const nome = ref('')
 const email = ref('')
 const senha = ref('')
+const mostrarSenha = ref(false)
 const erro = ref('')
 const carregando = ref(false)
 const sucesso = ref(false)
@@ -148,17 +149,25 @@ async function handleCadastro() {
             <div class="relative group">
               <input
                 v-model="senha"
-                type="password"
+                :type="mostrarSenha ? 'text' : 'password'"
                 placeholder="••••••••"
                 autocomplete="new-password"
                 class="w-full h-16 bg-surface-container-lowest border-0 border-b-2 border-outline-variant
                        focus:border-primary-container focus:outline-none focus:ring-0
                        text-on-surface font-headline font-medium tracking-wide placeholder:text-outline
-                       transition-all px-4"
+                       transition-all px-4 pr-12"
               />
-              <div class="absolute right-4 top-1/2 -translate-y-1/2 text-outline-variant group-focus-within:text-primary-container transition-colors">
-                <span class="material-symbols-outlined">lock</span>
-              </div>
+              <button
+                type="button"
+                tabindex="-1"
+                class="absolute right-4 top-1/2 -translate-y-1/2 text-outline-variant hover:text-primary-container group-focus-within:text-primary-container transition-colors cursor-pointer p-1"
+                @click="mostrarSenha = !mostrarSenha"
+                :title="mostrarSenha ? 'Ocultar senha' : 'Ver senha'"
+              >
+                <span class="material-symbols-outlined text-xl">
+                  {{ mostrarSenha ? 'lock_open' : 'lock' }}
+                </span>
+              </button>
             </div>
           </div>
 

@@ -22,6 +22,7 @@ const etapaRecuperacao = ref<1 | 2>(1)
 const emailRecuperacao = ref('')
 const pinRecuperacao = ref('')
 const novaSenhaRecuperacao = ref('')
+const mostrarNovaSenhaRecuperacao = ref(false)
 const sucessoRecuperacao = ref('')
 const erroRecuperacao = ref('')
 const carregandoRecuperacao = ref(false)
@@ -179,11 +180,12 @@ async function handleLogin() {
               <button
                 type="button"
                 tabindex="-1"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary-fixed transition-colors flex items-center justify-center p-1"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary-fixed transition-colors flex items-center justify-center p-1 cursor-pointer"
                 @click="mostrarSenha = !mostrarSenha"
+                :title="mostrarSenha ? 'Ocultar senha' : 'Ver senha'"
               >
                 <span class="material-symbols-outlined text-xl">
-                  {{ mostrarSenha ? 'visibility_off' : 'visibility' }}
+                  {{ mostrarSenha ? 'lock_open' : 'lock' }}
                 </span>
               </button>
             </div>
@@ -349,14 +351,27 @@ async function handleLogin() {
             <label class="block font-label text-[10px] tracking-[0.2em] text-on-surface-variant mb-2 uppercase">
               NOVA SENHA
             </label>
-            <input
-              v-model="novaSenhaRecuperacao"
-              type="password"
-              required
-              minlength="6"
-              placeholder="••••••••"
-              class="tactical-input py-3 px-4 text-sm"
-            />
+            <div class="relative">
+              <input
+                v-model="novaSenhaRecuperacao"
+                :type="mostrarNovaSenhaRecuperacao ? 'text' : 'password'"
+                required
+                minlength="6"
+                placeholder="••••••••"
+                class="tactical-input py-3 px-4 pr-11 text-sm"
+              />
+              <button
+                type="button"
+                tabindex="-1"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-primary-fixed transition-colors flex items-center justify-center p-1 cursor-pointer"
+                @click="mostrarNovaSenhaRecuperacao = !mostrarNovaSenhaRecuperacao"
+                :title="mostrarNovaSenhaRecuperacao ? 'Ocultar senha' : 'Ver senha'"
+              >
+                <span class="material-symbols-outlined text-xl">
+                  {{ mostrarNovaSenhaRecuperacao ? 'lock_open' : 'lock' }}
+                </span>
+              </button>
+            </div>
           </div>
 
           <div v-if="erroRecuperacao" class="bg-error-container text-on-error-container text-xs p-3 font-label">

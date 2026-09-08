@@ -2,20 +2,10 @@ import axios from 'axios'
 
 function obterBaseUrlApi(): string {
   if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL
+    const customUrl = import.meta.env.VITE_API_URL.replace(/\/+$/, '')
+    return customUrl ? `${customUrl}/api` : '/api'
   }
-  // Em produção (build do Vite servido por Nginx/Reverse Proxy), usa sempre URL relativa
-  if (import.meta.env.PROD) {
-    return ''
-  }
-  // Se a página for carregada via HTTPS (ex: túnel Cloudflare), usamos URL relativa para passar pelo proxy do Vite e evitar Mixed Content
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
-    return ''
-  }
-  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-    return `http://${window.location.hostname}:8000`
-  }
-  return 'http://localhost:8000'
+  return '/api'
 }
 
 const api = axios.create({
