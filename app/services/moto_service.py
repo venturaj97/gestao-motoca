@@ -1,7 +1,7 @@
 from datetime import date, datetime
 import json
 import re
-from typing import Any
+from typing import Any, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
@@ -632,6 +632,8 @@ def obter_historico_km(
     db: Session,
     usuario_id: int,
     moto_usuario_id: int,
+    ano: Optional[int] = None,
+    mes: Optional[int] = None,
 ) -> dict:
     import calendar
     from datetime import date as date_type
@@ -672,11 +674,14 @@ def obter_historico_km(
         })
     lista.reverse()
 
-    # Métricas do mês atual
+    # Métricas do mês alvo (se não informado, usa o mês/ano local atual)
     hoje = obter_data_hoje_local()
-    inicio_mes = date_type(hoje.year, hoje.month, 1)
-    ultimo_dia = calendar.monthrange(hoje.year, hoje.month)[1]
-    fim_mes = date_type(hoje.year, hoje.month, ultimo_dia)
+    alvo_ano = ano if ano and ano > 2000 else hoje.year
+    alvo_mes = mes if mes and 1 <= mes <= 12 else hoje.month
+
+    inicio_mes = date_type(alvo_ano, alvo_mes, 1)
+    ultimo_dia = calendar.monthrange(alvo_ano, alvo_mes)[1]
+    fim_mes = date_type(alvo_ano, alvo_mes, ultimo_dia)
 
     registros_mes = [
         r for r in registros_asc
@@ -690,6 +695,20 @@ def obter_historico_km(
         dias_entre = (registros_mes[-1].data_criacao.date() - registros_mes[0].data_criacao.date()).days
         if dias_entre > 0:
             media_dia = round(km_mes / dias_entre, 1)
+    elif len(registros_mes) == 1:
+        # Tentar buscar a última medição anterior ao início deste mês
+        registros_anteriores = [
+            r for r in registros_asc
+            if r.data_criacao and r.data_criacao.date() < inicio_mes
+        ]
+        if registros_anteriores:
+            ultimo_ant = registros_anteriores[-1]
+            diff_km = registros_mes[0].km - ultimo_ant.km
+            if diff_km >= 0:
+                km_mes = diff_km
+                dias_entre = (registros_mes[0].data_criacao.date() - ultimo_ant.data_criacao.date()).days
+                if dias_entre > 0:
+                    media_dia = round(km_mes / dias_entre, 1)
 
     # Previsão de troca de óleo
     ultima_troca = db.execute(

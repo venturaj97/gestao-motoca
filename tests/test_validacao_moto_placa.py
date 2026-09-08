@@ -203,3 +203,39 @@ async def test_endpoint_consulta_placa_aceita_moto(client, monkeypatch):
     resposta = await client.get("/motos/consulta-placa/KYX5G31", headers=headers)
     assert resposta.status_code == 200
     assert resposta.json()["placa_consultada"] == "KYX5G31"
+
+
+def test_obter_historico_km_com_filtro_ano_mes(db_session):
+    from datetime import datetime, timezone
+    from app.models.usuario import Usuario
+    from app.models.moto_usuario import MotoUsuario
+    from app.models.moto_historico_km import MotoHistoricoKm
+    from app.services.moto_service import obter_historico_km
+
+    usuario = Usuario(nome="Test KM", email="test_km_mes@test.com", senha="hash")
+    db_session.add(usuario)
+    db_session.flush()
+
+    moto = MotoUsuario(usuario_id=usuario.id, marca_manual="Honda", modelo_manual="CG 160", km_atual=12000, ativa=True)
+    db_session.add(moto)
+    db_session.flush()
+
+    # Registros em Agosto de 2026
+    reg1 = MotoHistoricoKm(usuario_id=usuario.id, moto_usuario_id=moto.id, km=10000, origem="MANUAL", data_criacao=datetime(2026, 8, 1, 10, 0, tzinfo=timezone.utc))
+    reg2 = MotoHistoricoKm(usuario_id=usuario.id, moto_usuario_id=moto.id, km=11000, origem="MANUAL", data_criacao=datetime(2026, 8, 15, 10, 0, tzinfo=timezone.utc))
+
+    # Registro em Setembro de 2026
+    reg3 = MotoHistoricoKm(usuario_id=usuario.id, moto_usuario_id=moto.id, km=12000, origem="MANUAL", data_criacao=datetime(2026, 9, 1, 10, 0, tzinfo=timezone.utc))
+
+    db_session.add_all([reg1, reg2, reg3])
+    db_session.commit()
+
+    # Consultar para Agosto 2026
+    res_agosto = obter_historico_km(db_session, usuario.id, moto.id, ano=2026, mes=8)
+    assert res_agosto["km_mes"] == 1000  # 11000 - 10000
+    assert res_agosto["media_dia"] == 71.4  # 1000 / 14 dias
+
+    # Consultar para Setembro 2026
+    res_setembro = obter_historico_km(db_session, usuario.id, moto.id, ano=2026, mes=9)
+    assert res_setembro["km_mes"] == 1000  # 12000 - 11000 (do mês anterior)
+

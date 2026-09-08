@@ -61,10 +61,11 @@ export async function listarAnos(modeloId: number): Promise<{ anos: { id: number
 
 // === Histórico de KM ===
 
-export async function obterHistoricoKm(motoUsuarioId: number): Promise<MotoHistoricoKmResumo> {
-  const res = await api.get<MotoHistoricoKmResumo>('/motos/minha/historico-km', {
-    params: { moto_usuario_id: motoUsuarioId },
-  })
+export async function obterHistoricoKm(motoUsuarioId: number, ano?: number, mes?: number): Promise<MotoHistoricoKmResumo> {
+  const params: Record<string, number> = { moto_usuario_id: motoUsuarioId }
+  if (ano) params.ano = ano
+  if (mes) params.mes = mes
+  const res = await api.get<MotoHistoricoKmResumo>('/motos/minha/historico-km', { params })
   return res.data
 }
 

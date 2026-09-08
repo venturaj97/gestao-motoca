@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, HTTPException, status, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -173,11 +174,13 @@ def rota_atualizar_km_minha_moto(
 @router.get("/minha/historico-km", response_model=MotoHistoricoKmResumo)
 def rota_obter_historico_km(
     moto_usuario_id: int = Query(..., ge=1),
+    ano: Optional[int] = Query(None),
+    mes: Optional[int] = Query(None),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_logado),
 ):
     try:
-        return obter_historico_km(db, usuario.id, moto_usuario_id)
+        return obter_historico_km(db, usuario.id, moto_usuario_id, ano=ano, mes=mes)
     except ValueError as e:
         raise_mapped_error(e, ERROS_MOTO)
 

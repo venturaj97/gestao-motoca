@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listarLancamentos, excluirLancamentosLote } from '@/api/lancamentos'
-import { obterHistoricoKm, excluirHistoricoKm } from '@/api/motos'
+import { obterHistoricoKm, excluirHistoricoKm, registrarHistoricoKm } from '@/api/motos'
 import { obterInteligenciaResumo } from '@/api/inteligencia'
 import { useMotoStore } from '@/stores/moto'
 import { useAuthStore } from '@/stores/auth'
@@ -117,16 +117,12 @@ function proximoMesRelatorio() {
 }
 
 type AbaGrafico = 'nenhum' | 'rodagem' | 'comparativo' | 'extrato'
-const abaGraficoAtiva = ref<AbaGrafico>('comparativo')
+const abaGraficoAtiva = ref<AbaGrafico>('rodagem')
 const paginaKmAtual = ref(1)
 const ITENS_POR_PAGINA_KM = 5
 
 function selecionarAbaGrafico(aba: AbaGrafico) {
-  if (abaGraficoAtiva.value === aba) {
-    abaGraficoAtiva.value = 'nenhum'
-  } else {
-    abaGraficoAtiva.value = aba
-  }
+  abaGraficoAtiva.value = aba
 }
 
 // ── Computed ────────────────────────────────────────────────────
@@ -303,7 +299,14 @@ const pontosGraficoKm = computed(() => {
   const pts = arr.map((r, idx) => {
     const x = 35 + (idx / len) * 270
     const y = 100 - ((r.km - minKm) / range) * 80
-    return { id: r.id, x, y, km: r.km }
+    return {
+      id: r.id,
+      x,
+      y,
+      km: r.km,
+      data_formatada: formatarDataCriacao(r.data_criacao),
+      variacao: r.variacao,
+    }
   })
 
   const polyline = pts.map(p => `${p.x},${p.y}`).join(' ')
@@ -353,7 +356,7 @@ async function carregarRelatorios() {
   try {
     const promessas: [Promise<InteligenciaResumo>, Promise<MotoHistoricoKmResumo | null>] = [
       obterInteligenciaResumo(anoRelatorio.value, mesRelatorio.value),
-      motoAtiva.value ? obterHistoricoKm(motoAtiva.value.id) : Promise.resolve(null),
+      motoAtiva.value ? obterHistoricoKm(motoAtiva.value.id, anoRelatorio.value, mesRelatorio.value) : Promise.resolve(null),
     ]
     const [intelRes, kmRes] = await Promise.all(promessas)
     inteligencia.value = intelRes
@@ -370,6 +373,27 @@ async function removerRegistroKm(id: number) {
     await excluirHistoricoKm(id)
     await carregarRelatorios()
   } catch { /* silencioso */ }
+}
+
+const modalNovoKmVisivel = ref(false)
+const novoKmValor = ref<number | ''>('')
+const salvandoNovoKm = ref(false)
+const erroNovoKm = ref('')
+
+async function salvarNovoKmRegistro() {
+  if (!novoKmValor.value || Number(novoKmValor.value) <= 0 || !motoAtiva.value) return
+  salvandoNovoKm.value = true
+  erroNovoKm.value = ''
+  try {
+    await registrarHistoricoKm(motoAtiva.value.id, Number(novoKmValor.value))
+    novoKmValor.value = ''
+    modalNovoKmVisivel.value = false
+    await carregarRelatorios()
+  } catch {
+    erroNovoKm.value = 'Erro ao registrar leitura de KM.'
+  } finally {
+    salvandoNovoKm.value = false
+  }
 }
 
 // ── Watch da Aba ────────────────────────────────────────────────
@@ -1533,48 +1557,92 @@ onMounted(async () => {
           <!-- SUB-ABA 4: MOTO & KM (TELEMETRIA E ODÔMETRO)                  -->
           <!-- ═══════════════════════════════════════════════════════════════ -->
           <div v-else-if="subAbaRelatorio === 'moto_km' && (inteligencia || historicoKm)" class="space-y-4 animate-in fade-in duration-150">
+            <!-- CABEÇALHO DO RELATÓRIO DE KM -->
+            <div class="bg-gradient-to-r from-cyan-950/40 via-surface-container to-surface-container p-3.5 rounded-xl border border-cyan-500/30 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-500 dark:text-cyan-400">
+                  <span class="material-symbols-outlined text-lg">two_wheeler</span>
+                </div>
+                <div>
+                  <h3 class="font-headline font-bold text-xs text-on-surface uppercase tracking-wider">Telemetria da Moto</h3>
+                  <p class="font-label text-[9px] text-on-surface-variant">
+                    Período: <span class="font-bold text-cyan-500 dark:text-cyan-400">{{ nomesMesesFull[mesRelatorio - 1] }} {{ anoRelatorio }}</span>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                @click="modalNovoKmVisivel = true"
+                class="py-1.5 px-3 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 rounded-lg font-label text-[9px] font-bold tracking-wider uppercase transition-all flex items-center gap-1 cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-xs">add</span>
+                <span>+ Leitura KM</span>
+              </button>
+            </div>
+
             <!-- CARDS UNIFICADOS DE TELEMETRIA -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-cyan-500 rounded-r-lg">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">KM NO MÊS</p>
-                <p class="font-headline font-bold text-base text-cyan-600 dark:text-cyan-400">{{ historicoKm.km_mes.toLocaleString('pt-BR') }}</p>
-                <p class="font-label text-[8px] text-on-surface-variant">km rodados</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div v-if="historicoKm" class="bg-surface-container p-3.5 rounded-xl border border-cyan-500/30 shadow-2xs space-y-1 relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">KM NO MÊS</p>
+                  <span class="material-symbols-outlined text-base text-cyan-500 dark:text-cyan-400">speed</span>
+                </div>
+                <p class="font-headline font-extrabold text-lg text-cyan-600 dark:text-cyan-400">
+                  {{ historicoKm.km_mes.toLocaleString('pt-BR') }}
+                  <span class="text-xs font-normal text-on-surface-variant">km</span>
+                </p>
+                <p class="font-label text-[8px] text-on-surface-variant">rodados em {{ nomesMesesFull[mesRelatorio - 1] }}</p>
               </div>
 
-              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-sky-400 rounded-r-lg">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">MÉDIA/DIA</p>
-                <p class="font-headline font-bold text-base text-sky-600 dark:text-sky-400">{{ historicoKm.media_dia }}</p>
-                <p class="font-label text-[8px] text-on-surface-variant">km/dia</p>
+              <div v-if="historicoKm" class="bg-surface-container p-3.5 rounded-xl border border-sky-500/30 shadow-2xs space-y-1 relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">MÉDIA / DIA</p>
+                  <span class="material-symbols-outlined text-base text-sky-500 dark:text-sky-400">timeline</span>
+                </div>
+                <p class="font-headline font-extrabold text-lg text-sky-600 dark:text-sky-400">
+                  {{ historicoKm.media_dia }}
+                  <span class="text-xs font-normal text-on-surface-variant">km/dia</span>
+                </p>
+                <p class="font-label text-[8px] text-on-surface-variant">ritmo de rodagem</p>
               </div>
 
-              <div v-if="inteligencia" class="bg-surface-container p-3 border-l-2 border-cyan-500 rounded-r-lg">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">KM/LITRO</p>
-                <p class="font-headline font-bold text-base text-cyan-600 dark:text-cyan-400">
+              <div v-if="inteligencia" class="bg-surface-container p-3.5 rounded-xl border border-teal-500/30 shadow-2xs space-y-1 relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">KM / LITRO</p>
+                  <span class="material-symbols-outlined text-base text-teal-500 dark:text-teal-400">local_gas_station</span>
+                </div>
+                <p class="font-headline font-extrabold text-lg text-teal-600 dark:text-teal-400">
                   {{ inteligencia.eficiencia_combustivel.dados_suficientes && inteligencia.eficiencia_combustivel.km_por_litro
                     ? inteligencia.eficiencia_combustivel.km_por_litro
                     : '—' }}
+                  <span v-if="inteligencia.eficiencia_combustivel.km_por_litro" class="text-xs font-normal text-on-surface-variant">km/L</span>
                 </p>
-                <p class="font-label text-[8px] text-on-surface-variant">km por litro</p>
+                <p class="font-label text-[8px] text-on-surface-variant">autonomia média</p>
               </div>
 
-              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-amber-500 rounded-r-lg">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">TROCA ÓLEO</p>
-                <p class="font-headline font-bold text-base text-amber-600 dark:text-amber-400">
-                  {{ historicoKm.previsao_troca_oleo_km !== null ? `${historicoKm.previsao_troca_oleo_km.toLocaleString('pt-BR')}` : '—' }}
+              <div v-if="historicoKm" class="bg-surface-container p-3.5 rounded-xl border border-amber-500/30 shadow-2xs space-y-1 relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">TROCA ÓLEO</p>
+                  <span class="material-symbols-outlined text-base text-amber-500 dark:text-amber-400">oil_barrel</span>
+                </div>
+                <p class="font-headline font-extrabold text-lg text-amber-600 dark:text-amber-400">
+                  {{ historicoKm.previsao_troca_oleo_km !== null ? historicoKm.previsao_troca_oleo_km.toLocaleString('pt-BR') : '—' }}
+                  <span v-if="historicoKm.previsao_troca_oleo_km !== null" class="text-xs font-normal text-on-surface-variant">km</span>
                 </p>
                 <p class="font-label text-[8px] text-on-surface-variant">km restantes</p>
               </div>
             </div>
 
-            <!-- SELETOR DE VISUALIZAÇÃO DE KM -->
+            <!-- SELETOR DE VISUALIZAÇÃO DE KM (SEGMENT TABS) -->
             <div class="space-y-3 pt-1">
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-2 gap-1.5 bg-surface-container p-1 rounded-xl border border-outline-variant/30">
                 <button
                   type="button"
-                  class="py-2.5 px-2 flex items-center justify-center gap-1.5 font-label text-[9px] font-bold tracking-wider uppercase border rounded-lg transition-all cursor-pointer"
+                  class="py-2 px-3 flex items-center justify-center gap-1.5 font-label text-[9px] font-bold tracking-wider uppercase rounded-lg transition-all cursor-pointer"
                   :class="abaGraficoAtiva === 'rodagem'
-                    ? 'bg-cyan-500/20 text-cyan-500 dark:text-cyan-300 border-cyan-500 shadow-xs'
-                    : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-bright'"
+                    ? 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 shadow-xs font-black'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'"
                   @click="selecionarAbaGrafico('rodagem')"
                 >
                   <span class="material-symbols-outlined text-sm">show_chart</span>
@@ -1583,10 +1651,10 @@ onMounted(async () => {
 
                 <button
                   type="button"
-                  class="py-2.5 px-2 flex items-center justify-center gap-1.5 font-label text-[9px] font-bold tracking-wider uppercase border rounded-lg transition-all cursor-pointer"
+                  class="py-2 px-3 flex items-center justify-center gap-1.5 font-label text-[9px] font-bold tracking-wider uppercase rounded-lg transition-all cursor-pointer"
                   :class="abaGraficoAtiva === 'extrato'
-                    ? 'bg-cyan-500/20 text-cyan-500 dark:text-cyan-300 border-cyan-500 shadow-xs'
-                    : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-bright'"
+                    ? 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 shadow-xs font-black'
+                    : 'text-on-surface-variant hover:bg-surface-container-high'"
                   @click="selecionarAbaGrafico('extrato')"
                 >
                   <span class="material-symbols-outlined text-sm">list_alt</span>
@@ -1595,77 +1663,123 @@ onMounted(async () => {
               </div>
 
               <!-- GRÁFICO 1: RODAGEM DIÁRIA (CIANO) -->
-              <div v-if="abaGraficoAtiva === 'rodagem' && historicoKm" class="bg-surface-container p-3.5 rounded-xl border border-cyan-500/40 space-y-3 animate-in fade-in duration-150">
-                <div class="flex items-center justify-between">
-                  <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
-                    📈 EVOLUÇÃO E PONTOS DE RODAGEM DO ODÔMETRO
-                  </p>
-                  <span class="font-label text-[8px] text-on-surface-variant opacity-80">
+              <div v-if="abaGraficoAtiva === 'rodagem' && historicoKm" class="bg-surface-container p-4 rounded-xl border border-cyan-500/30 space-y-3 animate-in fade-in duration-150 shadow-2xs">
+                <div class="flex items-center justify-between border-b border-outline-variant/20 pb-2.5">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-base text-cyan-500 dark:text-cyan-400">stacked_line_chart</span>
+                    <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
+                      EVOLUÇÃO E PONTOS DE RODAGEM DO ODÔMETRO
+                    </p>
+                  </div>
+                  <span class="font-label text-[8px] font-bold text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded-full border border-outline-variant/30">
                     {{ registrosParaGrafico.length }} medições
                   </span>
                 </div>
 
-                <div v-if="historicoKm.registros.length >= 2" class="space-y-2">
-                  <svg viewBox="0 0 320 130" class="w-full h-auto">
-                    <defs>
-                      <linearGradient id="cyanGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.4" />
-                        <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0" />
-                      </linearGradient>
-                    </defs>
-                    <line v-for="i in 4" :key="'g'+i" :x1="30" :y1="10 + (i-1)*30" :x2="310" :y2="10 + (i-1)*30"
-                      stroke="currentColor" class="text-outline-variant" stroke-width="0.5" opacity="0.3" />
+                <div v-if="historicoKm.registros.length >= 2" class="space-y-3">
+                  <div class="relative pt-2">
+                    <svg viewBox="0 0 320 130" class="w-full h-auto">
+                      <defs>
+                        <linearGradient id="cyanGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35" />
+                          <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0" />
+                        </linearGradient>
+                      </defs>
 
-                    <!-- Área sombreada sob a linha -->
-                    <polygon
-                      :points="pontosGraficoKm.polygon"
-                      fill="url(#cyanGradient)"
-                    />
+                      <line v-for="i in 4" :key="'g'+i" :x1="30" :y1="10 + (i-1)*30" :x2="310" :y2="10 + (i-1)*30"
+                        stroke="currentColor" class="text-outline-variant" stroke-width="0.5" opacity="0.3" />
 
-                    <!-- Linha principal Ciano -->
-                    <polyline
-                      :points="pontosGraficoKm.polyline"
-                      fill="none"
-                      stroke="#22d3ee"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
+                      <!-- Área sombreada sob a linha -->
+                      <polygon
+                        :points="pontosGraficoKm.polygon"
+                        fill="url(#cyanGradient)"
+                      />
 
-                    <!-- Pontos -->
-                    <circle v-for="pt in pontosGraficoKm.circles" :key="'pt'+pt.id"
-                      :cx="pt.x"
-                      :cy="pt.y"
-                      r="4" fill="#0891b2" stroke="#ffffff" stroke-width="1.5" />
-                  </svg>
+                      <!-- Linha principal Ciano -->
+                      <polyline
+                        :points="pontosGraficoKm.polyline"
+                        fill="none"
+                        stroke="#22d3ee"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+
+                      <!-- Pontos com tooltip/rótulos -->
+                      <g v-for="pt in pontosGraficoKm.circles" :key="'pt'+pt.id">
+                        <circle
+                          :cx="pt.x"
+                          :cy="pt.y"
+                          r="4.5"
+                          fill="#0891b2"
+                          stroke="#ffffff"
+                          stroke-width="1.5"
+                        />
+                        <text
+                          :x="pt.x"
+                          :y="pt.y - 8"
+                          text-anchor="middle"
+                          fill="currentColor"
+                          class="font-headline text-[7px] font-bold fill-on-surface"
+                        >
+                          {{ pt.km.toLocaleString('pt-BR') }}
+                        </text>
+                      </g>
+                    </svg>
+                  </div>
                 </div>
-                <div v-else class="text-center py-4 text-on-surface-variant">
-                  <p class="font-label text-xs tracking-widest uppercase opacity-60">São necessárias pelo menos 2 medições de KM para gerar o gráfico</p>
+
+                <div v-else class="text-center py-6 space-y-2 text-on-surface-variant bg-surface-container-high/30 rounded-xl border border-dashed border-outline-variant/40 p-4">
+                  <span class="material-symbols-outlined text-3xl text-cyan-500/60">speed</span>
+                  <p class="font-headline font-bold text-xs text-on-surface uppercase">Medições insuficientes para o gráfico</p>
+                  <p class="font-label text-[9px] text-on-surface-variant max-w-xs mx-auto">
+                    São necessárias pelo menos 2 leituras de KM cadastradas para gerar a curva de evolução da rodagem.
+                  </p>
+                  <button
+                    type="button"
+                    @click="modalNovoKmVisivel = true"
+                    class="mt-2 py-1.5 px-3 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 rounded-lg font-label text-[9px] font-bold tracking-wider uppercase transition-all inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span class="material-symbols-outlined text-xs">add</span>
+                    <span>Registrar Leitura de KM</span>
+                  </button>
                 </div>
               </div>
 
               <!-- GRÁFICO 2: EXTRATO COMPACTO DO ODÔMETRO -->
-              <div v-if="abaGraficoAtiva === 'extrato' && historicoKm" class="bg-surface-container p-3.5 rounded-xl border border-cyan-500/40 space-y-2 animate-in fade-in duration-150">
-                <div class="flex items-center justify-between">
-                  <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
-                    📋 HISTÓRICO COMPACTO DE REGISTROS DE KM
-                  </p>
-                  <span class="font-label text-[8px] text-on-surface-variant uppercase">
+              <div v-if="abaGraficoAtiva === 'extrato' && historicoKm" class="bg-surface-container p-4 rounded-xl border border-cyan-500/30 space-y-3 animate-in fade-in duration-150 shadow-2xs">
+                <div class="flex items-center justify-between border-b border-outline-variant/20 pb-2.5">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-base text-cyan-500 dark:text-cyan-400">format_list_bulleted</span>
+                    <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
+                      HISTÓRICO COMPACTO DE REGISTROS DE KM
+                    </p>
+                  </div>
+                  <span class="font-label text-[8px] text-on-surface-variant uppercase font-bold bg-surface-container-high px-2 py-0.5 rounded-full border border-outline-variant/30">
                     Pág {{ paginaKmAtual }} / {{ totalPaginasKm }}
                   </span>
                 </div>
 
-                <div v-if="!historicoKm.registros.length" class="text-center py-4 text-on-surface-variant">
-                  <p class="font-label text-xs tracking-widest uppercase opacity-60">Nenhum registro de KM</p>
+                <div v-if="!historicoKm.registros.length" class="text-center py-6 space-y-2 text-on-surface-variant bg-surface-container-high/30 rounded-xl border border-dashed border-outline-variant/40 p-4">
+                  <span class="material-symbols-outlined text-3xl text-cyan-500/60">speed</span>
+                  <p class="font-headline font-bold text-xs text-on-surface uppercase">Nenhum registro de KM encontrado</p>
+                  <button
+                    type="button"
+                    @click="modalNovoKmVisivel = true"
+                    class="mt-1 py-1.5 px-3 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 rounded-lg font-label text-[9px] font-bold tracking-wider uppercase transition-all inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span class="material-symbols-outlined text-xs">add</span>
+                    <span>Registrar Leitura de KM</span>
+                  </button>
                 </div>
 
-                <div v-else class="space-y-1">
-                  <ul class="space-y-1">
+                <div v-else class="space-y-2">
+                  <ul class="space-y-1.5">
                     <li v-for="r in registrosKmPaginados" :key="r.id"
-                      class="flex items-center justify-between py-1.5 px-2 bg-surface-container-high/40 hover:bg-surface-container-high rounded-lg transition-colors">
-                      <div class="flex items-center gap-2.5">
-                        <div class="w-6 h-6 flex items-center justify-center flex-shrink-0 bg-cyan-500/10 rounded">
-                          <span class="material-symbols-outlined text-xs text-cyan-500 dark:text-cyan-400">speed</span>
+                      class="flex items-center justify-between py-2 px-3 bg-surface-container-high/40 hover:bg-surface-container-high rounded-xl border border-outline-variant/20 transition-colors">
+                      <div class="flex items-center gap-3">
+                        <div class="w-7 h-7 flex items-center justify-center flex-shrink-0 bg-cyan-500/10 border border-cyan-500/20 rounded-lg text-cyan-500 dark:text-cyan-400">
+                          <span class="material-symbols-outlined text-sm">speed</span>
                         </div>
                         <div>
                           <p class="font-label text-[8px] font-bold tracking-widest text-on-surface-variant uppercase">
@@ -1677,43 +1791,113 @@ onMounted(async () => {
                           </p>
                         </div>
                       </div>
-                      <div class="flex items-center gap-2">
+                      <div class="flex items-center gap-2.5">
                         <span v-if="r.variacao !== null"
-                          class="font-label text-[8px] font-bold"
-                          :class="r.variacao >= 0 ? 'text-cyan-600 dark:text-cyan-400' : 'text-secondary'">
-                          {{ r.variacao >= 0 ? '+' : '' }}{{ r.variacao.toLocaleString('pt-BR') }}
+                          class="font-label text-[9px] font-extrabold px-2 py-0.5 rounded-md border"
+                          :class="r.variacao >= 0 ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20' : 'bg-rose-500/10 text-rose-500 border-rose-500/20'">
+                          {{ r.variacao >= 0 ? '+' : '' }}{{ r.variacao.toLocaleString('pt-BR') }} km
                         </span>
                         <button @click="removerRegistroKm(r.id)"
-                          class="w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors cursor-pointer">
-                          <span class="material-symbols-outlined text-xs">delete</span>
+                          title="Excluir medição"
+                          class="w-7 h-7 flex items-center justify-center text-on-surface-variant hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer">
+                          <span class="material-symbols-outlined text-sm">delete</span>
                         </button>
                       </div>
                     </li>
                   </ul>
 
-                <!-- Controles de Paginação -->
-                <div v-if="totalPaginasKm > 1" class="flex items-center justify-between pt-2 border-t border-outline-variant/30">
+                  <!-- Controles de Paginação -->
+                  <div v-if="totalPaginasKm > 1" class="flex items-center justify-between pt-2.5 border-t border-outline-variant/20">
+                    <button
+                      class="h-7 px-3 flex items-center gap-1 font-label text-[8px] font-bold tracking-widest uppercase border border-outline-variant/40 bg-surface-container-high rounded-lg text-on-surface disabled:opacity-40 cursor-pointer hover:bg-surface-bright transition-colors"
+                      :disabled="paginaKmAtual <= 1"
+                      @click="paginaKmAtual--"
+                    >
+                      <span class="material-symbols-outlined text-xs">chevron_left</span>
+                      ANTERIOR
+                    </button>
+                    <span class="font-label text-[8px] font-bold text-on-surface-variant uppercase">
+                      {{ paginaKmAtual }} / {{ totalPaginasKm }}
+                    </span>
+                    <button
+                      class="h-7 px-3 flex items-center gap-1 font-label text-[8px] font-bold tracking-widest uppercase border border-outline-variant/40 bg-surface-container-high rounded-lg text-on-surface disabled:opacity-40 cursor-pointer hover:bg-surface-bright transition-colors"
+                      :disabled="paginaKmAtual >= totalPaginasKm"
+                      @click="paginaKmAtual++"
+                    >
+                      PRÓXIMO
+                      <span class="material-symbols-outlined text-xs">chevron_right</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODAL QUICK ADD REGISTRO KM -->
+            <div
+              v-if="modalNovoKmVisivel"
+              class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-150"
+              @click.self="modalNovoKmVisivel = false"
+            >
+              <div class="relative w-full max-w-sm bg-surface-container p-5 rounded-2xl border border-cyan-500/40 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+                  <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-500 dark:text-cyan-400">
+                      <span class="material-symbols-outlined text-base">speed</span>
+                    </div>
+                    <h3 class="font-headline font-bold text-sm text-on-surface uppercase tracking-wider">Nova Leitura de KM</h3>
+                  </div>
                   <button
-                    class="h-7 px-2.5 flex items-center gap-1 font-label text-[8px] font-bold tracking-widest uppercase border border-outline-variant bg-surface-container-high text-on-surface disabled:opacity-40 cursor-pointer"
-                    :disabled="paginaKmAtual <= 1"
-                    @click="paginaKmAtual--"
+                    type="button"
+                    @click="modalNovoKmVisivel = false"
+                    class="w-7 h-7 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <span class="material-symbols-outlined text-xs">chevron_left</span>
-                    ANTERIOR
+                    <span class="material-symbols-outlined text-sm">close</span>
+                  </button>
+                </div>
+
+                <div class="space-y-3">
+                  <p class="font-label text-xs text-on-surface-variant">
+                    Informe o valor atual exibido no odômetro da sua moto para registrar no histórico:
+                  </p>
+
+                  <div class="space-y-1">
+                    <label class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">KM ATUAL DO ODÔMETRO</label>
+                    <input
+                      v-model.number="novoKmValor"
+                      type="number"
+                      placeholder="Ex: 14500"
+                      min="1"
+                      class="w-full h-11 px-3 bg-surface-container-high border border-outline-variant rounded-xl font-mono text-base font-bold text-on-surface focus:border-cyan-500 focus:outline-hidden"
+                      @keyup.enter="salvarNovoKmRegistro"
+                    />
+                  </div>
+
+                  <p v-if="erroNovoKm" class="font-label text-xs text-rose-500 font-bold">
+                    {{ erroNovoKm }}
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-outline-variant/20">
+                  <button
+                    type="button"
+                    @click="modalNovoKmVisivel = false"
+                    class="h-9 px-4 rounded-xl font-label text-xs font-bold text-on-surface-variant hover:bg-surface-container-high transition-colors cursor-pointer"
+                  >
+                    CANCELAR
                   </button>
                   <button
-                    class="h-7 px-2.5 flex items-center gap-1 font-label text-[8px] font-bold tracking-widest uppercase border border-outline-variant bg-surface-container-high text-on-surface disabled:opacity-40 cursor-pointer"
-                    :disabled="paginaKmAtual >= totalPaginasKm"
-                    @click="paginaKmAtual++"
+                    type="button"
+                    :disabled="salvandoNovoKm || !novoKmValor || Number(novoKmValor) <= 0"
+                    @click="salvarNovoKmRegistro"
+                    class="h-9 px-4 rounded-xl font-label text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 disabled:opacity-40 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                   >
-                    PRÓXIMO
-                    <span class="material-symbols-outlined text-xs">chevron_right</span>
+                    <span v-if="salvandoNovoKm" class="material-symbols-outlined text-xs animate-spin">sync</span>
+                    <span>REGISTRAR</span>
                   </button>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
         </template>
 
