@@ -45,3 +45,4 @@ class IndicadorResumoResposta(BaseModel):
     calendario_periodo: list[IndicadorCalendarioItem]
     ganhos_por_periodo: list[IndicadorPeriodoGanhoItem]
     despesas_por_categoria: list[IndicadorCategoriaItem]
+    ganhos_por_categoria: list[IndicadorCategoriaItem] = []

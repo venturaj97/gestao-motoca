@@ -442,9 +442,9 @@ function logout() {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow-x: clip;
   padding-top: 4rem;
-  padding-bottom: 5rem;
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
@@ -468,6 +468,8 @@ function logout() {
   left: 0;
   right: 0;
   z-index: 50;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 
 @media (min-width: 1024px) {
@@ -503,13 +505,16 @@ function logout() {
   left: 0;
   right: 0;
   z-index: 50;
-  height: 5rem;
-  padding-bottom: env(safe-area-inset-bottom);
+  height: calc(5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: rgb(var(--color-surface));
   border-top: 1px solid rgb(var(--color-outline-variant));
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   box-shadow: 0 -2px 10px rgb(0 0 0 / 0.06);
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: transform;
 }
 
 @media (min-width: 1024px) {

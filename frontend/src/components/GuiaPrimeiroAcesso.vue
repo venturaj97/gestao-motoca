@@ -16,6 +16,9 @@ const extratoConsultado = ref(false)
 onMounted(() => {
   dispensado.value = localStorage.getItem('gm_onboarding_dispensado') === 'true'
   extratoConsultado.value = localStorage.getItem('gm_extrato_consultado') === 'true'
+  if (contaJaConfigurada.value) {
+    localStorage.setItem('gm_onboarding_dispensado', 'true')
+  }
 })
 
 function dispensarGuia() {
@@ -29,8 +32,8 @@ const passoMotoConcluido = computed(() => !!motoStore.motoAtiva)
 // 2. Passo Lançamento
 const passoLancamentoConcluido = computed(() => (props.totalLancamentos ?? 0) > 0)
 
-// 3. Passo Extrato / Histórico
-const passoExtratoConcluido = computed(() => extratoConsultado.value)
+// 3. Passo Extrato / Histórico (se o usuário já tem lançamentos ou já consultou o extrato)
+const passoExtratoConcluido = computed(() => extratoConsultado.value || (props.totalLancamentos ?? 0) > 0)
 
 // Progresso total
 const passosConcluidos = computed(() => {
@@ -44,8 +47,11 @@ const passosConcluidos = computed(() => {
 const progressoPorcentagem = computed(() => Math.round((passosConcluidos.value / 3) * 100))
 const tudoConcluido = computed(() => passosConcluidos.value === 3)
 
-// Se tudo estiver concluído e o usuário já viu o app, ou se o usuário dispensou, não mostra
-const visivel = computed(() => !dispensado.value)
+// Conta já configurada e ativa (possui moto e já possui lançamentos)
+const contaJaConfigurada = computed(() => passoMotoConcluido.value && passoLancamentoConcluido.value)
+
+// Se tudo estiver concluído, se a conta já é estabelecida ou se o usuário dispensou, não mostra
+const visivel = computed(() => !dispensado.value && !tudoConcluido.value && !contaJaConfigurada.value)
 </script>
 
 <template>

@@ -32,6 +32,13 @@ class DespesaCategoria(BaseModel):
     percentual: float = 0.0
 
 
+class GanhoCategoria(BaseModel):
+    categoria_nome: str
+    total: Decimal
+    quantidade: int
+    percentual: float = 0.0
+
+
 class EficienciaCombustivel(BaseModel):
     km_por_litro: Optional[float] = None
     custo_por_km: Optional[float] = None
@@ -48,7 +55,9 @@ class InteligenciaResumo(BaseModel):
     ranking_dias_ganho: list[RankingDiaSemana]
     ranking_dias_despesa: list[RankingDiaSemana]
     despesas_por_categoria: list[DespesaCategoria]
+    ganhos_por_categoria: list[GanhoCategoria] = []
     maior_vilao: Optional[DespesaCategoria] = None
+    app_campeao: Optional[GanhoCategoria] = None
     ticket_medio_despesa: Decimal = Decimal("0")
     eficiencia_combustivel: EficienciaCombustivel
     insights: list[str]

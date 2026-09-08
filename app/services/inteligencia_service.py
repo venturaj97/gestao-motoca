@@ -187,6 +187,14 @@ def _gerar_insights(
             pct = round(float(Decimal(vilao["total"]) / total_desp * 100), 0)
             insights.append(f"{vilao['categoria_nome']} é seu maior gasto: {pct:.0f}% das despesas.")
 
+    ganhos_cat = ganho.get("ganhos_por_categoria", [])
+    if ganhos_cat:
+        campeao = ganhos_cat[0]
+        total_g = Decimal(ganho.get("total_periodo", "0"))
+        if total_g > 0:
+            pct_g = round(float(Decimal(campeao["total"]) / total_g * 100), 0)
+            insights.append(f"{campeao['categoria_nome']} é seu app campeão: {pct_g:.0f}% do seu faturamento.")
+
     if eficiencia.get("dados_suficientes") and eficiencia.get("km_por_litro"):
         insights.append(f"Sua moto faz {eficiencia['km_por_litro']} km/L neste mês.")
 
@@ -211,6 +219,7 @@ def obter_inteligencia_resumo(
     ranking_ganho = ganho_atual.get("resumo_dia_semana", [])
     ranking_despesa = despesa_atual.get("resumo_dia_semana", [])
     despesas_cat = despesa_atual.get("despesas_por_categoria", [])
+    ganhos_cat = ganho_atual.get("ganhos_por_categoria", [])
 
     total_ganho = Decimal(ganho_atual.get("total_periodo", "0"))
     total_despesa = Decimal(despesa_atual.get("total_periodo", "0"))
@@ -223,10 +232,15 @@ def obter_inteligencia_resumo(
     for item in despesas_cat:
         item["percentual"] = round(float(Decimal(item["total"]) / total_despesa * 100), 1) if total_despesa > 0 else 0.0
 
+    for item in ganhos_cat:
+        item["percentual"] = round(float(Decimal(item["total"]) / total_ganho * 100), 1) if total_ganho > 0 else 0.0
+
     ranking_ganho_sorted = sorted(ranking_ganho, key=lambda x: Decimal(x["total"]), reverse=True)
     despesas_cat_sorted = sorted(despesas_cat, key=lambda x: Decimal(x["total"]), reverse=True)
+    ganhos_cat_sorted = sorted(ganhos_cat, key=lambda x: Decimal(x["total"]), reverse=True)
 
     maior_vilao = despesas_cat_sorted[0] if despesas_cat_sorted else None
+    app_campeao = ganhos_cat_sorted[0] if ganhos_cat_sorted else None
 
     ticket_medio = Decimal("0")
     qtd_desp = despesa_atual.get("quantidade_lancamentos", 0)
@@ -235,7 +249,11 @@ def obter_inteligencia_resumo(
 
     eficiencia = obter_eficiencia_combustivel(db, usuario_id, ano, mes, moto_usuario_id)
 
-    insights = _gerar_insights(comp, ganho_atual, despesa_atual, eficiencia)
+    # Pass sorted categories so _gerar_insights uses the champion category
+    ganho_atual_com_ordenados = {**ganho_atual, "ganhos_por_categoria": ganhos_cat_sorted}
+    despesa_atual_com_ordenados = {**despesa_atual, "despesas_por_categoria": despesas_cat_sorted}
+
+    insights = _gerar_insights(comp, ganho_atual_com_ordenados, despesa_atual_com_ordenados, eficiencia)
 
     return {
         "ano": ano,
@@ -244,7 +262,9 @@ def obter_inteligencia_resumo(
         "ranking_dias_ganho": ranking_ganho_sorted,
         "ranking_dias_despesa": ranking_despesa,
         "despesas_por_categoria": despesas_cat_sorted,
+        "ganhos_por_categoria": ganhos_cat_sorted,
         "maior_vilao": maior_vilao,
+        "app_campeao": app_campeao,
         "ticket_medio_despesa": ticket_medio,
         "eficiencia_combustivel": eficiencia,
         "insights": insights,

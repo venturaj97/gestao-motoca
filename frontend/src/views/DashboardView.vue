@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMotoStore } from '@/stores/moto'
 import { obterVisaoMes } from '@/api/visaoMes'
 import { obterHistoricoKm } from '@/api/motos'
+import { listarLancamentos } from '@/api/lancamentos'
 import type { VisaoMesResposta, MotoHistoricoKmResumo } from '@/types'
 import AppDateInput from '@/components/AppDateInput.vue'
 import ConfirmarEmailBanner from '@/components/ConfirmarEmailBanner.vue'
@@ -235,12 +236,27 @@ async function onKmSalvo() {
   await carregarTelemetriaMoto()
 }
 
+const totalLancamentosConta = ref<number | null>(null)
+
+async function verificarLancamentosConta() {
+  try {
+    const res = await listarLancamentos({ limite: 1 })
+    totalLancamentosConta.value = res.total
+    if (res.total > 0) {
+      localStorage.setItem('gm_onboarding_dispensado', 'true')
+    }
+  } catch {
+    // Falha de rede silenciosa
+  }
+}
+
 onMounted(async () => {
   if (!motoStore.carregado) {
     await motoStore.carregarMotos()
   }
   carregarTelemetriaMoto()
   aplicarPeriodoRapido('HOJE')
+  verificarLancamentosConta()
 })
 </script>
 
@@ -252,7 +268,8 @@ onMounted(async () => {
       <ConfirmarEmailBanner />
       <NotificacaoUsuarioFreeBanner />
       <GuiaPrimeiroAcesso
-        :total-lancamentos="totalLancamentosAprox"
+        v-if="totalLancamentosConta === null || totalLancamentosConta === 0"
+        :total-lancamentos="totalLancamentosConta ?? totalLancamentosAprox"
       />
 
       <!-- ══ Cabeçalho da página ═════════════════════════════ -->

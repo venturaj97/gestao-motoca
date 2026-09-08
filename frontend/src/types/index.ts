@@ -283,6 +283,7 @@ export interface IndicadorResumoResposta {
   calendario_periodo: IndicadorCalendarioItem[]
   ganhos_por_periodo: IndicadorPeriodoGanhoItem[]
   despesas_por_categoria: IndicadorCategoriaItem[]
+  ganhos_por_categoria?: IndicadorCategoriaItem[]
 }
 
 // === META ===
@@ -402,6 +403,13 @@ export interface DespesaCategoria {
   percentual: number
 }
 
+export interface GanhoCategoria {
+  categoria_nome: string
+  total: string
+  quantidade: number
+  percentual: number
+}
+
 export interface EficienciaCombustivel {
   km_por_litro: number | null
   custo_por_km: number | null
@@ -418,7 +426,9 @@ export interface InteligenciaResumo {
   ranking_dias_ganho: RankingDiaSemana[]
   ranking_dias_despesa: RankingDiaSemana[]
   despesas_por_categoria: DespesaCategoria[]
+  ganhos_por_categoria: GanhoCategoria[]
   maior_vilao: DespesaCategoria | null
+  app_campeao: GanhoCategoria | null
   ticket_medio_despesa: string
   eficiencia_combustivel: EficienciaCombustivel
   insights: string[]

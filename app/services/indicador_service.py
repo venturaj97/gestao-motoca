@@ -165,6 +165,32 @@ def _obter_despesas_por_categoria(db: Session, filtros, tipo: str) -> list[dict]
     ]
 
 
+def _obter_ganhos_por_categoria(db: Session, filtros, tipo: str) -> list[dict]:
+    if tipo != "GANHO":
+        return []
+    stmt = (
+        select(
+            Categoria.id.label("categoria_id"),
+            Categoria.nome.label("categoria_nome"),
+            func.coalesce(func.sum(Lancamento.valor), 0).label("total"),
+            func.count(Lancamento.id).label("quantidade"),
+        )
+        .join(Categoria, Categoria.id == Lancamento.categoria_id)
+        .where(*filtros)
+        .group_by(Categoria.id, Categoria.nome)
+        .order_by(func.sum(Lancamento.valor).desc())
+    )
+    return [
+        {
+            "categoria_id": int(row.categoria_id),
+            "categoria_nome": row.categoria_nome,
+            "total": Decimal(row.total or 0),
+            "quantidade": int(row.quantidade or 0),
+        }
+        for row in db.execute(stmt).all()
+    ]
+
+
 def obter_indicadores_resumo(
     db: Session,
     usuario_id: int,
@@ -188,6 +214,7 @@ def obter_indicadores_resumo(
     calendario_periodo = _obter_calendario_periodo(db, filtros)
     ganhos_por_periodo = _obter_ganhos_por_periodo(db, filtros, tipo_normalizado)
     despesas_por_categoria = _obter_despesas_por_categoria(db, filtros, tipo_normalizado)
+    ganhos_por_categoria = _obter_ganhos_por_categoria(db, filtros, tipo_normalizado)
 
     return {
         "tipo": tipo_normalizado,
@@ -203,4 +230,5 @@ def obter_indicadores_resumo(
         "calendario_periodo": calendario_periodo,
         "ganhos_por_periodo": ganhos_por_periodo,
         "despesas_por_categoria": despesas_por_categoria,
+        "ganhos_por_categoria": ganhos_por_categoria,
     }

@@ -188,3 +188,66 @@ def test_criar_meta_tipo_invalido(db_session):
                 valor_meta=Decimal("100.00"),
             ),
         )
+
+
+def test_inteligencia_ganhos_por_categoria_e_app_campeao(db_session):
+    from sqlalchemy import select
+    from app.models.categoria import Categoria
+    from app.services.inteligencia_service import obter_inteligencia_resumo
+
+    usuario, _, _ = _criar_contexto_base(db_session)
+    hoje = date.today()
+
+    cat_ifood = db_session.execute(
+        select(Categoria).where(Categoria.usuario_id == usuario.id, Categoria.nome == "iFood")
+    ).scalar_one()
+    cat_uber = db_session.execute(
+        select(Categoria).where(Categoria.usuario_id == usuario.id, Categoria.nome == "Uber Moto")
+    ).scalar_one()
+
+    # iFood: R$ 300
+    criar_lancamento(
+        db_session,
+        LancamentoCriar(
+            usuario_id=usuario.id,
+            categoria_id=cat_ifood.id,
+            tipo="GANHO",
+            valor=Decimal("300.00"),
+            periodo="DIARIO",
+            data_lancamento=hoje,
+        ),
+    )
+    # Uber Moto: R$ 100
+    criar_lancamento(
+        db_session,
+        LancamentoCriar(
+            usuario_id=usuario.id,
+            categoria_id=cat_uber.id,
+            tipo="GANHO",
+            valor=Decimal("100.00"),
+            periodo="DIARIO",
+            data_lancamento=hoje,
+        ),
+    )
+
+    resumo = obter_inteligencia_resumo(
+        db_session,
+        usuario_id=usuario.id,
+        ano=hoje.year,
+        mes=hoje.month,
+    )
+
+    assert "ganhos_por_categoria" in resumo
+    assert len(resumo["ganhos_por_categoria"]) == 2
+    # App campeão deve ser iFood (R$ 300 > R$ 100)
+    assert resumo["app_campeao"] is not None
+    assert resumo["app_campeao"]["categoria_nome"] == "iFood"
+    assert resumo["app_campeao"]["total"] == Decimal("300.00")
+    assert resumo["app_campeao"]["percentual"] == 75.0
+
+    assert resumo["ganhos_por_categoria"][1]["categoria_nome"] == "Uber Moto"
+    assert resumo["ganhos_por_categoria"][1]["percentual"] == 25.0
+
+    # Verifica se gerou insight para o campeão
+    insights = resumo["insights"]
+    assert any("iFood é seu app campeão" in i for i in insights)

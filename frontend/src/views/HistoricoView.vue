@@ -61,6 +61,15 @@ const historicoKm = ref<MotoHistoricoKmResumo | null>(null)
 const inteligencia = ref<InteligenciaResumo | null>(null)
 const carregandoRelatorios = ref(false)
 
+type SubAbaRelatorio = 'visao_geral' | 'ganhos_apps' | 'despesas' | 'moto_km'
+const subAbaRelatorio = ref<SubAbaRelatorio>('visao_geral')
+const subAbasRelatorio = [
+  { id: 'visao_geral', label: 'Geral', icon: 'dashboard' },
+  { id: 'ganhos_apps', label: 'Ganhos', icon: 'payments' },
+  { id: 'despesas', label: 'Despesas', icon: 'trending_down' },
+  { id: 'moto_km', label: 'Moto & KM', icon: 'two_wheeler' },
+] as const
+
 const hojeRelatorio = new Date()
 const anoRelatorio = ref(hojeRelatorio.getFullYear())
 const mesRelatorio = ref(hojeRelatorio.getMonth() + 1)
@@ -199,6 +208,42 @@ const despesasParaPizza = computed(() => {
   })
 })
 
+// ── Gráfico de Pizza SVG de Ganhos por Aplicativo ────────────────
+function obterCorApp(nome: string, idx: number): string {
+  const n = (nome || '').toLowerCase().trim()
+  if (n.includes('ifood')) return '#ea1d2c'
+  if (n.includes('99')) return '#f59e0b'
+  if (n.includes('uber')) return '#10b981'
+  if (n.includes('rappi')) return '#ff5436'
+  if (n.includes('zé') || n.includes('ze')) return '#eab308'
+  if (n.includes('particular')) return '#8b5cf6'
+  if (n.includes('passageiro')) return '#06b6d4'
+  const fallback = ['#10b981', '#06b6d4', '#8b5cf6', '#f59e0b', '#ec4899', '#3b82f6', '#14b8a6', '#f97316']
+  return fallback[idx % fallback.length]
+}
+
+const ganhosParaPizza = computed(() => {
+  if (!inteligencia.value || !inteligencia.value.ganhos_por_categoria?.length) return []
+  const C = 157.08 // 2 * Math.PI * 25 (raio = 25)
+  let acumulado = 0
+
+  return inteligencia.value.ganhos_por_categoria.map((cat, idx) => {
+    const pct = cat.percentual
+    const dashLen = (pct / 100) * C
+    const dashArray = `${dashLen} ${C - dashLen}`
+    const dashOffset = -acumulado
+    acumulado += dashLen
+
+    return {
+      ...cat,
+      valor: parseFloat(cat.total),
+      cor: obterCorApp(cat.categoria_nome, idx),
+      dashArray,
+      dashOffset
+    }
+  })
+})
+
 const lancamentosFiltrados = computed(() => lancamentos.value)
 
 const tipoFiltroApi = computed(() =>
@@ -244,6 +289,27 @@ const registrosParaGrafico = computed(() => {
     if (ordenados[idx]) pontos.push(ordenados[idx])
   }
   return pontos
+})
+
+const pontosGraficoKm = computed(() => {
+  const arr = registrosParaGrafico.value
+  if (arr.length < 2) return { polygon: '', polyline: '', circles: [] }
+  const kms = arr.map(a => a.km)
+  const minKm = Math.min(...kms)
+  const maxKm = Math.max(...kms)
+  const range = maxKm - minKm || 1
+  const len = Math.max(arr.length - 1, 1)
+
+  const pts = arr.map((r, idx) => {
+    const x = 35 + (idx / len) * 270
+    const y = 100 - ((r.km - minKm) / range) * 80
+    return { id: r.id, x, y, km: r.km }
+  })
+
+  const polyline = pts.map(p => `${p.x},${p.y}`).join(' ')
+  const polygon = `35,100 ${polyline} 305,100`
+
+  return { polygon, polyline, circles: pts }
 })
 
 function paraNumeroFiltro(valor: string): number | undefined {
@@ -1013,7 +1079,7 @@ onMounted(async () => {
         <template v-else>
 
           <!-- Controle de Mês / Ano dos Relatórios -->
-          <div class="flex items-center justify-between bg-surface-container p-2.5 rounded-xl border border-outline-variant/30 shadow-xs">
+          <div class="flex items-center justify-between bg-surface-container p-2.5 rounded-xl border border-outline-variant/30 shadow-xs mb-3">
             <button
               class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer flex items-center justify-center"
               title="Mês Anterior"
@@ -1039,111 +1105,307 @@ onMounted(async () => {
             </button>
           </div>
 
-          <!-- Banner Premium (Inteligência Financeira) -->
-          <div class="flex items-center justify-between bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-600/5 border border-emerald-500/30 px-3 py-2 rounded-xl">
-            <div class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-emerald-400 text-base" aria-hidden="true">workspace_premium</span>
-              <span class="font-label text-[9px] font-bold tracking-widest text-emerald-600 dark:text-emerald-300 uppercase">PAINEL DE INTELIGÊNCIA PREMIUM</span>
-            </div>
+          <!-- 4 SUB-ABAS TÁTICAS DE RELATÓRIO -->
+          <div class="grid grid-cols-4 gap-1 bg-surface-container p-1 rounded-xl border border-outline-variant/30 shadow-2xs mb-4">
+            <button
+              v-for="sub in subAbasRelatorio"
+              :key="sub.id"
+              type="button"
+              class="flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 rounded-lg font-label text-[9px] sm:text-[10px] font-bold tracking-wider uppercase transition-all duration-150 cursor-pointer"
+              :class="subAbaRelatorio === sub.id
+                ? 'bg-primary-container text-on-primary-fixed shadow-xs font-black'
+                : 'text-on-surface-variant hover:bg-surface-container-high'"
+              @click="subAbaRelatorio = sub.id"
+            >
+              <span class="material-symbols-outlined text-base sm:text-sm">{{ sub.icon }}</span>
+              <span class="truncate">{{ sub.label }}</span>
+            </button>
           </div>
 
-          <!-- ── 1. COMPARATIVO VS MÊS ANTERIOR (VERDE & ROSA FINANCEIRO) ── -->
-          <div v-if="inteligencia" class="space-y-2">
-            <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-              📊 RESUMO FINANCEIRO E SALDO DO MÊS
-            </p>
-            <div class="grid grid-cols-3 gap-2">
-
-              <!-- CARD FATURAMENTO (VERDE) -->
-              <div class="bg-surface-container p-3 border-l-2 border-primary-container">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
-                  FATURAMENTO
-                </p>
-                <p class="font-headline font-bold text-sm text-primary-container">
-                  {{ formatarReais(inteligencia.comparativo.faturamento.valor_atual) }}
-                </p>
-                <div v-if="inteligencia.comparativo.faturamento.variacao_percentual !== null" class="flex items-center gap-0.5 mt-1">
-                  <span class="material-symbols-outlined text-xs text-primary-container">
-                    {{ inteligencia.comparativo.faturamento.variacao_percentual >= 0 ? 'trending_up' : 'trending_down' }}
-                  </span>
-                  <span class="font-label text-[9px] font-bold text-primary-container">
-                    {{ inteligencia.comparativo.faturamento.variacao_percentual > 0 ? '+' : '' }}{{ inteligencia.comparativo.faturamento.variacao_percentual }}%
-                  </span>
-                </div>
-                <p v-else class="font-label text-[8px] text-on-surface-variant mt-1 opacity-60">sem dados</p>
-              </div>
-
-              <!-- CARD DESPESAS (ROSA/VERMELHO) -->
-              <div class="bg-surface-container p-3 border-l-2 border-secondary">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
-                  DESPESAS
-                </p>
-                <p class="font-headline font-bold text-sm text-secondary">
-                  {{ formatarReais(inteligencia.comparativo.despesas.valor_atual) }}
-                </p>
-                <div v-if="inteligencia.comparativo.despesas.variacao_percentual !== null" class="flex items-center gap-0.5 mt-1">
-                  <span class="material-symbols-outlined text-xs text-secondary">
-                    {{ inteligencia.comparativo.despesas.variacao_percentual <= 0 ? 'trending_down' : 'trending_up' }}
-                  </span>
-                  <span class="font-label text-[9px] font-bold text-secondary">
-                    {{ inteligencia.comparativo.despesas.variacao_percentual > 0 ? '+' : '' }}{{ inteligencia.comparativo.despesas.variacao_percentual }}%
-                  </span>
-                </div>
-                <p v-else class="font-label text-[8px] text-on-surface-variant mt-1 opacity-60">sem dados</p>
-              </div>
-
-              <!-- CARD LUCRO REAL (VERDE SE >= 0, ROSA SE < 0) -->
-              <div class="bg-surface-container p-3 border-l-2"
-                :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'border-secondary' : 'border-primary-container'">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
-                  LUCRO REAL
-                </p>
-                <p class="font-headline font-bold text-sm"
-                  :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'text-secondary font-black' : 'text-primary-container'">
-                  {{ formatarReais(inteligencia.comparativo.lucro.valor_atual) }}
-                </p>
-                <div v-if="inteligencia.comparativo.lucro.variacao_percentual !== null" class="flex items-center gap-0.5 mt-1">
-                  <span class="material-symbols-outlined text-xs"
-                    :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'text-secondary' : 'text-primary-container'">
-                    {{ inteligencia.comparativo.lucro.variacao_percentual >= 0 ? 'trending_up' : 'trending_down' }}
-                  </span>
-                  <span class="font-label text-[9px] font-bold"
-                    :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'text-secondary' : 'text-primary-container'">
-                    {{ inteligencia.comparativo.lucro.variacao_percentual > 0 ? '+' : '' }}{{ inteligencia.comparativo.lucro.variacao_percentual }}%
-                  </span>
-                </div>
-                <p v-else class="font-label text-[8px] text-on-surface-variant mt-1 opacity-60">sem dados</p>
-              </div>
-
-            </div>
-
-            <!-- BARRA DE FLUXO DE CAIXA / RETENÇÃO DE LUCRO -->
-            <div class="bg-surface-container p-3 space-y-1.5 border border-outline-variant/40">
-              <div class="flex justify-between items-center font-label text-[9px] font-bold uppercase">
-                <span class="text-primary-container">Lucro Retido: {{ percentualLucroRetido }}%</span>
-                <span class="text-secondary">Despesas: {{ percentualDespesasRetidas }}%</span>
-              </div>
-              <div class="h-2.5 bg-surface-container-high relative overflow-hidden flex rounded-full">
-                <div class="h-full bg-primary-container transition-all duration-500" :style="{ width: percentualLucroRetido + '%' }" />
-                <div class="h-full bg-secondary transition-all duration-500" :style="{ width: percentualDespesasRetidas + '%' }" />
-              </div>
-            </div>
-          </div>
-
-          <!-- ── 2. ONDE MAIS GANHA VS ONDE MAIS GASTA (FOCO FINANCEIRO DUAL) ── -->
-          <div v-if="inteligencia" class="space-y-4">
-
-            <!-- BLOCO 1: ONDE VOCÊ MAIS GANHA -->
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <!-- SUB-ABA 1: GERAL (DRE, LUCRO REAL E RESUMO DA IA)            -->
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <div v-if="subAbaRelatorio === 'visao_geral' && inteligencia" class="space-y-4 animate-in fade-in duration-150">
+            <!-- 1. COMPARATIVO VS MÊS ANTERIOR (VERDE & ROSA FINANCEIRO) -->
             <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-                  🏆 ONDE VOCÊ MAIS GANHA (MELHORES DIAS DE FATURAMENTO)
-                </p>
+              <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
+                📊 RESUMO FINANCEIRO E SALDO DO MÊS
+              </p>
+              <div class="grid grid-cols-3 gap-2">
+
+                <!-- CARD FATURAMENTO (VERDE) -->
+                <div class="bg-surface-container p-3 border-l-2 border-primary-container rounded-r-lg">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
+                    FATURAMENTO
+                  </p>
+                  <p class="font-headline font-bold text-sm text-primary-container">
+                    {{ formatarReais(inteligencia.comparativo.faturamento.valor_atual) }}
+                  </p>
+                  <div v-if="inteligencia.comparativo.faturamento.variacao_percentual !== null" class="flex items-center gap-0.5 mt-1">
+                    <span class="material-symbols-outlined text-xs text-primary-container">
+                      {{ inteligencia.comparativo.faturamento.variacao_percentual >= 0 ? 'trending_up' : 'trending_down' }}
+                    </span>
+                    <span class="font-label text-[9px] font-bold text-primary-container">
+                      {{ inteligencia.comparativo.faturamento.variacao_percentual > 0 ? '+' : '' }}{{ inteligencia.comparativo.faturamento.variacao_percentual }}%
+                    </span>
+                  </div>
+                  <p v-else class="font-label text-[8px] text-on-surface-variant mt-1 opacity-60">sem dados</p>
+                </div>
+
+                <!-- CARD DESPESAS (ROSA/VERMELHO) -->
+                <div class="bg-surface-container p-3 border-l-2 border-secondary rounded-r-lg">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
+                    DESPESAS
+                  </p>
+                  <p class="font-headline font-bold text-sm text-secondary">
+                    {{ formatarReais(inteligencia.comparativo.despesas.valor_atual) }}
+                  </p>
+                  <div v-if="inteligencia.comparativo.despesas.variacao_percentual !== null" class="flex items-center gap-0.5 mt-1">
+                    <span class="material-symbols-outlined text-xs text-secondary">
+                      {{ inteligencia.comparativo.despesas.variacao_percentual <= 0 ? 'trending_down' : 'trending_up' }}
+                    </span>
+                    <span class="font-label text-[9px] font-bold text-secondary">
+                      {{ inteligencia.comparativo.despesas.variacao_percentual > 0 ? '+' : '' }}{{ inteligencia.comparativo.despesas.variacao_percentual }}%
+                    </span>
+                  </div>
+                  <p v-else class="font-label text-[8px] text-on-surface-variant mt-1 opacity-60">sem dados</p>
+                </div>
+
+                <!-- CARD LUCRO REAL (VERDE SE >= 0, ROSA SE < 0) -->
+                <div class="bg-surface-container p-3 border-l-2 rounded-r-lg"
+                  :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'border-secondary' : 'border-primary-container'">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
+                    LUCRO REAL
+                  </p>
+                  <p class="font-headline font-bold text-sm"
+                    :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'text-secondary font-black' : 'text-primary-container'">
+                    {{ formatarReais(inteligencia.comparativo.lucro.valor_atual) }}
+                  </p>
+                  <div v-if="inteligencia.comparativo.lucro.variacao_percentual !== null" class="flex items-center gap-0.5 mt-1">
+                    <span class="material-symbols-outlined text-xs"
+                      :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'text-secondary' : 'text-primary-container'">
+                      {{ inteligencia.comparativo.lucro.variacao_percentual >= 0 ? 'trending_up' : 'trending_down' }}
+                    </span>
+                    <span class="font-label text-[9px] font-bold"
+                      :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'text-secondary' : 'text-primary-container'">
+                      {{ inteligencia.comparativo.lucro.variacao_percentual > 0 ? '+' : '' }}{{ inteligencia.comparativo.lucro.variacao_percentual }}%
+                    </span>
+                  </div>
+                  <p v-else class="font-label text-[8px] text-on-surface-variant mt-1 opacity-60">sem dados</p>
+                </div>
+
               </div>
 
-              <div v-if="inteligencia.ranking_dias_ganho.length" class="bg-surface-container p-3 space-y-2.5 border-l-2 border-primary-container">
+              <!-- BARRA DE FLUXO DE CAIXA / RETENÇÃO DE LUCRO -->
+              <div class="bg-surface-container p-3 space-y-1.5 border border-outline-variant/40 rounded-xl">
+                <div class="flex justify-between items-center font-label text-[9px] font-bold uppercase">
+                  <span class="text-primary-container">Lucro Retido: {{ percentualLucroRetido }}%</span>
+                  <span class="text-secondary">Despesas: {{ percentualDespesasRetidas }}%</span>
+                </div>
+                <div class="h-2.5 bg-surface-container-high relative overflow-hidden flex rounded-full">
+                  <div class="h-full bg-primary-container transition-all duration-500" :style="{ width: percentualLucroRetido + '%' }" />
+                  <div class="h-full bg-secondary transition-all duration-500" :style="{ width: percentualDespesasRetidas + '%' }" />
+                </div>
+              </div>
+            </div>
+
+            <!-- GRÁFICO COMPARATIVO: GANHOS X GASTOS POR DIA DA SEMANA -->
+            <div class="bg-surface-container p-3.5 rounded-xl border border-primary-container/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="font-label text-[9px] font-bold tracking-widest text-primary-container uppercase">
+                  📊 COMPARATIVO DIÁRIO: GANHOS (VERDE) X GASTOS (ROSA)
+                </p>
+                <div class="flex gap-2 font-label text-[8px] font-bold uppercase">
+                  <span class="text-primary-container">🟢 Ganhos</span>
+                  <span class="text-secondary">🔴 Gastos</span>
+                </div>
+              </div>
+
+              <div class="space-y-3">
+                <div v-for="d in comparativoGanhosDespesasDias" :key="d.dia_semana" class="space-y-1">
+                  <div class="flex justify-between font-label text-[9px] font-bold uppercase">
+                    <span class="text-on-surface">{{ d.label }}</span>
+                    <span :class="d.lucro >= 0 ? 'text-primary-container' : 'text-secondary'">
+                      Lucro: {{ formatarReais(d.lucro) }}
+                    </span>
+                  </div>
+
+                  <!-- Barras Duplas Esmeralda x Rosa -->
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <!-- Barra de Ganho -->
+                    <div class="h-4 bg-surface-container-high rounded-sm relative overflow-hidden flex items-center justify-end pr-1">
+                      <div class="h-full bg-primary-container rounded-sm absolute left-0 top-0 transition-all duration-500"
+                        :style="{ width: barPercent(d.ganho.toString(), maxValorComparativo) + '%' }" />
+                      <span class="relative z-10 font-headline font-bold text-[8px] text-on-primary-container">
+                        {{ d.ganho > 0 ? formatarReais(d.ganho) : '' }}
+                      </span>
+                    </div>
+                    <!-- Barra de Gastos -->
+                    <div class="h-4 bg-surface-container-high rounded-sm relative overflow-hidden flex items-center justify-start pl-1">
+                      <div class="h-full bg-secondary/80 rounded-sm absolute left-0 top-0 transition-all duration-500"
+                        :style="{ width: barPercent(d.despesa.toString(), maxValorComparativo) + '%' }" />
+                      <span class="relative z-10 font-headline font-bold text-[8px] text-white">
+                        {{ d.despesa > 0 ? formatarReais(d.despesa) : '' }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RESUMO EXECUTIVO (INSIGHTS DA IA MOTOBOM) -->
+            <div v-if="inteligencia.insights.length" class="space-y-2 pt-1">
+              <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
+                💡 RESUMO EXECUTIVO DO MOTOBOM
+              </p>
+              <div class="bg-surface-container p-3.5 rounded-xl space-y-2 border border-purple-500/30">
+                <div v-for="(insight, idx) in inteligencia.insights" :key="idx"
+                  class="flex items-start gap-2 py-1">
+                  <span class="material-symbols-outlined text-purple-400 text-sm mt-0.5">lightbulb</span>
+                  <p class="font-label text-xs text-on-surface leading-snug">{{ insight }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <!-- SUB-ABA 2: GANHOS & APPS (FATURAMENTO POR APLICATIVO)         -->
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <div v-else-if="subAbaRelatorio === 'ganhos_apps' && inteligencia" class="space-y-4 animate-in fade-in duration-150">
+            <!-- Se não há ganhos -->
+            <div v-if="!ganhosParaPizza.length" class="bg-surface-container p-6 rounded-xl text-center space-y-3 border border-outline-variant/30">
+              <span class="material-symbols-outlined text-4xl text-primary-container opacity-60">payments</span>
+              <p class="font-headline font-bold text-sm text-on-surface uppercase">Nenhum ganho registrado neste mês</p>
+              <p class="font-label text-xs text-on-surface-variant max-w-sm mx-auto">
+                Registre suas corridas informando o app correspondente (iFood, Uber Moto, 99Moto, Particular...) para acompanhar a análise de faturamento por aplicativo.
+              </p>
+              <button
+                type="button"
+                class="btn-primary h-10 text-xs px-5 mx-auto flex items-center gap-1.5 cursor-pointer"
+                @click="router.push({ name: 'lancar' })"
+              >
+                <span class="material-symbols-outlined text-sm">add</span>
+                LANÇAR CORRIDA
+              </button>
+            </div>
+
+            <template v-else>
+              <!-- 🏆 APP CAMPEÃO DO MÊS -->
+              <div v-if="inteligencia.app_campeao" class="bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-600/5 border border-emerald-500/40 p-3.5 rounded-xl flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl shadow-xs">
+                    🏆
+                  </div>
+                  <div>
+                    <p class="font-label text-[9px] font-bold tracking-widest text-emerald-600 dark:text-emerald-400 uppercase">
+                      APP CAMPEÃO DO MÊS
+                    </p>
+                    <p class="font-headline font-extrabold text-base text-on-surface uppercase">
+                      {{ inteligencia.app_campeao.categoria_nome }}
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <p class="font-headline font-extrabold text-base text-primary-container">
+                    {{ formatarReais(inteligencia.app_campeao.total) }}
+                  </p>
+                  <p class="font-label text-[9px] font-bold text-on-surface-variant opacity-80">
+                    {{ inteligencia.app_campeao.percentual.toFixed(0) }}% do faturamento
+                    <span v-if="inteligencia.app_campeao.quantidade">· {{ inteligencia.app_campeao.quantidade }} corridas</span>
+                  </p>
+                </div>
+              </div>
+
+              <!-- 🍕 PIZZA DE FATURAMENTO POR APLICATIVO / CANAL -->
+              <div class="bg-surface-container p-3.5 rounded-xl border border-outline-variant/30 space-y-3">
+                <p class="font-label text-[9px] font-bold tracking-widest text-primary-container uppercase">
+                  🍕 PROPORÇÃO DE FATURAMENTO POR APLICATIVO
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <!-- Donut SVG -->
+                  <div class="flex justify-center items-center py-2">
+                    <div class="relative w-36 h-36 flex items-center justify-center">
+                      <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90">
+                        <circle
+                          v-for="c in ganhosParaPizza"
+                          :key="c.categoria_nome"
+                          cx="50"
+                          cy="50"
+                          r="25"
+                          fill="transparent"
+                          :stroke="c.cor"
+                          stroke-width="50"
+                          :stroke-dasharray="c.dashArray"
+                          :stroke-dashoffset="c.dashOffset"
+                          class="transition-all duration-500 hover:opacity-90 cursor-pointer"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <!-- Legenda de Apps -->
+                  <div class="space-y-1.5">
+                    <div
+                      v-for="c in ganhosParaPizza"
+                      :key="c.categoria_nome"
+                      class="bg-surface-container-high/60 p-2 rounded-lg border border-outline-variant/30 flex items-center justify-between"
+                    >
+                      <div class="flex items-center gap-2 overflow-hidden">
+                        <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: c.cor }" />
+                        <span class="font-label text-[9px] font-bold text-on-surface uppercase truncate">{{ c.categoria_nome }}</span>
+                      </div>
+                      <div class="text-right flex-shrink-0">
+                        <p class="font-headline font-bold text-[10px]" :style="{ color: c.cor }">{{ formatarReais(c.total) }}</p>
+                        <p class="font-label text-[8px] text-on-surface-variant font-bold">{{ c.percentual.toFixed(0) }}% do total</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 📊 RANKING DE FATURAMENTO POR APLICATIVO -->
+              <div class="bg-surface-container p-3.5 rounded-xl border border-outline-variant/30 space-y-2.5">
+                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
+                  📊 RANKING DETALHADO DE APPS
+                </p>
+
+                <div class="space-y-2">
+                  <div
+                    v-for="(cat, idx) in inteligencia.ganhos_por_categoria"
+                    :key="cat.categoria_nome"
+                    class="flex items-center gap-2"
+                  >
+                    <span class="w-5 text-center font-label text-[9px] font-bold text-on-surface-variant">
+                      {{ idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}°` }}
+                    </span>
+                    <span class="w-24 font-label text-[9px] font-bold tracking-wider text-on-surface uppercase truncate">
+                      {{ cat.categoria_nome }}
+                    </span>
+                    <div class="flex-1 h-4 bg-surface-container-high rounded-sm relative overflow-hidden">
+                      <div
+                        class="h-full rounded-sm transition-all duration-500"
+                        :style="{
+                          width: barPercent(cat.total, maxBarWidth(inteligencia.ganhos_por_categoria)) + '%',
+                          backgroundColor: obterCorApp(cat.categoria_nome, idx)
+                        }"
+                      />
+                    </div>
+                    <span class="font-headline font-bold text-[10px] text-primary-container w-20 text-right">
+                      {{ formatarReais(cat.total) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 📅 MELHORES DIAS DE FATURAMENTO -->
+              <div v-if="inteligencia.ranking_dias_ganho.length" class="bg-surface-container p-3.5 rounded-xl border border-outline-variant/30 space-y-2.5">
+                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
+                  📅 FATURAMENTO POR DIA DA SEMANA
+                </p>
+
                 <!-- Destaque para o #1 dia de ganho -->
-                <div class="flex items-center justify-between bg-primary-container/10 p-2 border border-primary-container/20 mb-2">
+                <div class="flex items-center justify-between bg-primary-container/10 p-2.5 rounded-lg border border-primary-container/20 mb-2">
                   <div class="flex items-center gap-2">
                     <span class="text-lg">🥇</span>
                     <div>
@@ -1159,17 +1421,15 @@ onMounted(async () => {
                 </div>
 
                 <!-- Ranking dos dias -->
-                <div v-for="(dia, idx) in inteligencia.ranking_dias_ganho" :key="dia.dia_semana"
-                  class="flex items-center gap-2">
+                <div v-for="(dia, idx) in inteligencia.ranking_dias_ganho" :key="dia.dia_semana" class="flex items-center gap-2">
                   <span class="w-5 text-center font-label text-[9px] font-bold text-on-surface-variant">
                     {{ idx === 0 ? '🥇' : idx === inteligencia.ranking_dias_ganho.length - 1 ? '💸' : `${idx + 1}°` }}
                   </span>
                   <span class="w-16 font-label text-[9px] font-bold tracking-wider text-on-surface uppercase">
                     {{ diaSemanaCompleto(dia.dia_semana) }}
                   </span>
-                  <div class="flex-1 h-4 bg-surface-container-high relative overflow-hidden">
-                    <div class="h-full transition-all duration-500"
-                      :class="idx === 0 ? 'bg-primary-container' : 'bg-primary-container/50'"
+                  <div class="flex-1 h-4 bg-surface-container-high rounded-sm relative overflow-hidden">
+                    <div class="h-full rounded-sm transition-all duration-500 bg-primary-container"
                       :style="{ width: barPercent(dia.total, maxBarWidth(inteligencia!.ranking_dias_ganho)) + '%' }" />
                   </div>
                   <span class="font-headline font-bold text-[10px] text-primary-container w-20 text-right">
@@ -1177,40 +1437,51 @@ onMounted(async () => {
                   </span>
                 </div>
               </div>
+            </template>
+          </div>
+
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <!-- SUB-ABA 3: DESPESAS (RAIO-X DE CUSTOS & VILÃO)                -->
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <div v-else-if="subAbaRelatorio === 'despesas' && inteligencia" class="space-y-4 animate-in fade-in duration-150">
+            <!-- Se não há despesas -->
+            <div v-if="!despesasParaPizza.length" class="bg-surface-container p-6 rounded-xl text-center space-y-3 border border-outline-variant/30">
+              <span class="material-symbols-outlined text-4xl text-secondary opacity-60">trending_down</span>
+              <p class="font-headline font-bold text-sm text-on-surface uppercase">Nenhuma despesa registrada neste mês</p>
+              <p class="font-label text-xs text-on-surface-variant max-w-sm mx-auto">
+                Lance abastecimentos e manutenções para acompanhar os custos operacionais da sua moto.
+              </p>
             </div>
 
-            <!-- BLOCO 2: ONDE VOCÊ MAIS GASTA -->
-            <div v-if="inteligencia.despesas_por_categoria.length" class="space-y-2">
-              <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-                💸 ONDE VOCÊ MAIS GASTA (RAIO-X DAS DESPESAS)
-              </p>
-
-              <!-- Maior Vilão destacado em ROSA/VERMELHO -->
-              <div v-if="inteligencia.maior_vilao" class="bg-secondary/10 border border-secondary/30 p-3 flex items-center justify-between">
+            <template v-else>
+              <!-- 💸 MAIOR VILÃO DO MÊS -->
+              <div v-if="inteligencia.maior_vilao" class="bg-secondary/10 border border-secondary/30 p-3.5 rounded-xl flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                  <span class="material-symbols-outlined text-secondary text-xl">warning</span>
+                  <div class="w-10 h-10 rounded-xl bg-secondary/20 border border-secondary/40 flex items-center justify-center text-secondary">
+                    <span class="material-symbols-outlined text-xl">warning</span>
+                  </div>
                   <div>
                     <p class="font-label text-[9px] font-bold tracking-widest text-secondary uppercase">MAIOR VILÃO DO MÊS</p>
-                    <p class="font-headline font-bold text-sm text-on-surface">
+                    <p class="font-headline font-extrabold text-base text-on-surface">
                       {{ inteligencia.maior_vilao.categoria_nome }}
                     </p>
                   </div>
                 </div>
                 <div class="text-right">
-                  <p class="font-headline font-bold text-sm text-secondary">{{ formatarReais(inteligencia.maior_vilao.total) }}</p>
+                  <p class="font-headline font-extrabold text-base text-secondary">{{ formatarReais(inteligencia.maior_vilao.total) }}</p>
                   <p class="font-label text-[8px] text-on-surface-variant opacity-80">{{ inteligencia.maior_vilao.percentual.toFixed(0) }}% das despesas</p>
                 </div>
               </div>
 
-              <!-- GRÁFICO DE PIZZA PROEMINENTE NO RAIO-X -->
-              <div class="bg-surface-container p-3 border-l-2 border-secondary space-y-3">
+              <!-- 🍕 PIZZA DE DESPESAS POR CATEGORIA -->
+              <div class="bg-surface-container p-3.5 rounded-xl border border-secondary/30 space-y-3">
                 <p class="font-label text-[9px] font-bold tracking-widest text-secondary uppercase">
-                  🍕 PROPORÇÃO E FATIA DOS GASTOS POR CATEGORIA (PIZZA DE DESPESAS)
+                  🍕 PROPORÇÃO E FATIA DOS GASTOS POR CATEGORIA
                 </p>
 
-                <div v-if="despesasParaPizza.length" class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                  <!-- Desenho do Gráfico de Pizza SVG -->
-                  <div class="flex justify-center items-center py-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <!-- Donut SVG -->
+                  <div class="flex justify-center items-center py-2">
                     <div class="relative w-36 h-36 flex items-center justify-center">
                       <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90">
                         <circle
@@ -1233,7 +1504,7 @@ onMounted(async () => {
                   <!-- Legenda de Categorias -->
                   <div class="space-y-1.5">
                     <div v-for="c in despesasParaPizza" :key="c.categoria_nome"
-                      class="bg-surface-container-high/60 p-2 border border-outline-variant/30 flex items-center justify-between">
+                      class="bg-surface-container-high/60 p-2 rounded-lg border border-outline-variant/30 flex items-center justify-between">
                       <div class="flex items-center gap-2 overflow-hidden">
                         <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: c.cor }" />
                         <span class="font-label text-[9px] font-bold text-on-surface uppercase truncate">{{ c.categoria_nome }}</span>
@@ -1247,53 +1518,36 @@ onMounted(async () => {
                 </div>
               </div>
 
-              <!-- Ticket médio de despesas (AGORA ABAIXO DA PIZZA) -->
-              <div class="bg-surface-container p-2.5 flex items-center justify-between border border-outline-variant/30">
+              <!-- TICKET MÉDIO DE DESPESA -->
+              <div class="bg-surface-container p-3 rounded-xl flex items-center justify-between border border-outline-variant/30">
                 <div class="flex items-center gap-2">
                   <span class="material-symbols-outlined text-on-surface-variant text-base">confirmation_number</span>
                   <span class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">TICKET MÉDIO DE DESPESA</span>
                 </div>
                 <span class="font-headline font-bold text-xs text-secondary">{{ formatarReais(inteligencia.ticket_medio_despesa) }}</span>
               </div>
-            </div>
-
+            </template>
           </div>
 
-          <!-- ── 3. RESUMO EXECUTIVO (INSIGHTS DA IA MOTOBOM - ACIMA DA TELEMETRIA) ─────────── -->
-          <div v-if="inteligencia && inteligencia.insights.length" class="space-y-2 pt-2 border-t border-outline-variant/30">
-            <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-              💡 RESUMO EXECUTIVO DO MOTOBOM
-            </p>
-            <div class="bg-surface-container p-3 space-y-2 border border-purple-500/20">
-              <div v-for="(insight, idx) in inteligencia.insights" :key="idx"
-                class="flex items-start gap-2 py-1">
-                <span class="material-symbols-outlined text-purple-400 text-sm mt-0.5">lightbulb</span>
-                <p class="font-label text-xs text-on-surface leading-snug">{{ insight }}</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- ── 4. TELEMETRIA DA MOTO & COMBUSTÍVEL (AGRUPADOS JUNTOS) ── -->
-          <div v-if="inteligencia || historicoKm" class="space-y-3 pt-3 border-t border-outline-variant/40">
-            <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-              🏍️ TELEMETRIA E HISTÓRICO DA MOTO
-            </p>
-
-            <!-- Cards Unificados de Odômetro & Eficiência -->
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <!-- SUB-ABA 4: MOTO & KM (TELEMETRIA E ODÔMETRO)                  -->
+          <!-- ═══════════════════════════════════════════════════════════════ -->
+          <div v-else-if="subAbaRelatorio === 'moto_km' && (inteligencia || historicoKm)" class="space-y-4 animate-in fade-in duration-150">
+            <!-- CARDS UNIFICADOS DE TELEMETRIA -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-cyan-500">
+              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-cyan-500 rounded-r-lg">
                 <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">KM NO MÊS</p>
                 <p class="font-headline font-bold text-base text-cyan-600 dark:text-cyan-400">{{ historicoKm.km_mes.toLocaleString('pt-BR') }}</p>
                 <p class="font-label text-[8px] text-on-surface-variant">km rodados</p>
               </div>
 
-              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-sky-400">
+              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-sky-400 rounded-r-lg">
                 <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">MÉDIA/DIA</p>
                 <p class="font-headline font-bold text-base text-sky-600 dark:text-sky-400">{{ historicoKm.media_dia }}</p>
                 <p class="font-label text-[8px] text-on-surface-variant">km/dia</p>
               </div>
 
-              <div v-if="inteligencia" class="bg-surface-container p-3 border-l-2 border-cyan-500">
+              <div v-if="inteligencia" class="bg-surface-container p-3 border-l-2 border-cyan-500 rounded-r-lg">
                 <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">KM/LITRO</p>
                 <p class="font-headline font-bold text-base text-cyan-600 dark:text-cyan-400">
                   {{ inteligencia.eficiencia_combustivel.dados_suficientes && inteligencia.eficiencia_combustivel.km_por_litro
@@ -1303,7 +1557,7 @@ onMounted(async () => {
                 <p class="font-label text-[8px] text-on-surface-variant">km por litro</p>
               </div>
 
-              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-amber-500">
+              <div v-if="historicoKm" class="bg-surface-container p-3 border-l-2 border-amber-500 rounded-r-lg">
                 <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-0.5">TROCA ÓLEO</p>
                 <p class="font-headline font-bold text-base text-amber-600 dark:text-amber-400">
                   {{ historicoKm.previsao_troca_oleo_km !== null ? `${historicoKm.previsao_troca_oleo_km.toLocaleString('pt-BR')}` : '—' }}
@@ -1312,43 +1566,24 @@ onMounted(async () => {
               </div>
             </div>
 
-            <!-- ── 5. CENTRAL DE GRÁFICOS TÁTICOS ────────── -->
-            <div class="space-y-3 pt-2">
-              <div class="flex items-center justify-between">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-                  📊 CENTRAL DE GRÁFICOS TÁTICOS
-                </p>
-                <span v-if="abaGraficoAtiva !== 'nenhum'" class="font-label text-[8px] font-bold text-cyan-500 uppercase">
-                  Clique no botão para recolher
-                </span>
-              </div>
-
-              <!-- BOTÕES SELETORES DE GRÁFICOS (GANHOS X GASTOS ABERTO POR PADRÃO) -->
-              <div class="grid grid-cols-3 gap-1.5 pt-1">
+            <!-- SELETOR DE VISUALIZAÇÃO DE KM -->
+            <div class="space-y-3 pt-1">
+              <div class="grid grid-cols-2 gap-2">
                 <button
-                  class="py-2.5 px-2 flex flex-col items-center justify-center gap-1 font-label text-[9px] font-bold tracking-wider uppercase border transition-all cursor-pointer"
-                  :class="abaGraficoAtiva === 'comparativo'
-                    ? 'bg-primary-container/20 text-primary-container dark:text-lime-300 border-primary-container shadow-xs'
-                    : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-bright'"
-                  @click="selecionarAbaGrafico('comparativo')"
-                >
-                  <span class="material-symbols-outlined text-sm">bar_chart</span>
-                  <span>GANHOS X GASTOS</span>
-                </button>
-
-                <button
-                  class="py-2.5 px-2 flex flex-col items-center justify-center gap-1 font-label text-[9px] font-bold tracking-wider uppercase border transition-all cursor-pointer"
+                  type="button"
+                  class="py-2.5 px-2 flex items-center justify-center gap-1.5 font-label text-[9px] font-bold tracking-wider uppercase border rounded-lg transition-all cursor-pointer"
                   :class="abaGraficoAtiva === 'rodagem'
                     ? 'bg-cyan-500/20 text-cyan-500 dark:text-cyan-300 border-cyan-500 shadow-xs'
                     : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-bright'"
                   @click="selecionarAbaGrafico('rodagem')"
                 >
                   <span class="material-symbols-outlined text-sm">show_chart</span>
-                  <span>RODAGEM (KM)</span>
+                  <span>EVOLUÇÃO DO KM</span>
                 </button>
 
                 <button
-                  class="py-2.5 px-2 flex flex-col items-center justify-center gap-1 font-label text-[9px] font-bold tracking-wider uppercase border transition-all cursor-pointer"
+                  type="button"
+                  class="py-2.5 px-2 flex items-center justify-center gap-1.5 font-label text-[9px] font-bold tracking-wider uppercase border rounded-lg transition-all cursor-pointer"
                   :class="abaGraficoAtiva === 'extrato'
                     ? 'bg-cyan-500/20 text-cyan-500 dark:text-cyan-300 border-cyan-500 shadow-xs'
                     : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-bright'"
@@ -1358,181 +1593,103 @@ onMounted(async () => {
                   <span>EXTRATO DE KM</span>
                 </button>
               </div>
-            </div>
 
-            <!-- ── GRÁFICO 1: RODAGEM DIÁRIA COM GRADIENTE (CIANO) ── -->
-            <div v-if="abaGraficoAtiva === 'rodagem' && historicoKm" class="bg-surface-container p-3 border border-cyan-500/40 space-y-3 animate-in fade-in duration-150">
-              <div class="flex items-center justify-between">
-                <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
-                  📈 EVOLUÇÃO E PONTOS DE RODAGEM DO ODÔMETRO
-                </p>
-                <span class="font-label text-[8px] text-on-surface-variant opacity-80">
-                  {{ registrosParaGrafico.length }} medições
-                </span>
-              </div>
-
-              <div v-if="historicoKm.registros.length >= 2" class="space-y-2">
-                <svg viewBox="0 0 320 130" class="w-full h-auto">
-                  <defs>
-                    <linearGradient id="cyanGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.4" />
-                      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0" />
-                    </linearGradient>
-                  </defs>
-                  <line v-for="i in 4" :key="'g'+i" :x1="30" :y1="10 + (i-1)*30" :x2="310" :y2="10 + (i-1)*30"
-                    stroke="currentColor" class="text-outline-variant" stroke-width="0.5" opacity="0.3" />
-                  
-                  <!-- Área sombreada sob a linha -->
-                  <polygon
-                    :points="(() => {
-                      const arr = registrosParaGrafico
-                      const minKm = Math.min(...arr.map(a => a.km))
-                      const maxKm = Math.max(...arr.map(a => a.km))
-                      const range = maxKm - minKm || 1
-                      const pts = arr.map((r, idx) => {
-                        const x = 35 + (idx / Math.max(arr.length - 1, 1)) * 270
-                        const y = 100 - ((r.km - minKm) / range) * 80
-                        return `${x},${y}`
-                      })
-                      const lastX = 35 + 270
-                      const firstX = 35
-                      return `${firstX},100 ${pts.join(' ')} ${lastX},100`
-                    })()"
-                    fill="url(#cyanGradient)"
-                  />
-
-                  <!-- Linha principal Ciano -->
-                  <polyline
-                    :points="registrosParaGrafico.map((r, idx, arr) => {
-                      const minKm = Math.min(...arr.map(a => a.km))
-                      const maxKm = Math.max(...arr.map(a => a.km))
-                      const range = maxKm - minKm || 1
-                      const x = 35 + (idx / Math.max(arr.length - 1, 1)) * 270
-                      const y = 100 - ((r.km - minKm) / range) * 80
-                      return `${x},${y}`
-                    }).join(' ')"
-                    fill="none"
-                    stroke="#22d3ee"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-
-                  <!-- Circulos de medição -->
-                  <circle v-for="(r, idx) in registrosParaGrafico" :key="'d'+r.id"
-                    :cx="35 + (idx / Math.max(registrosParaGrafico.length - 1, 1)) * 270"
-                    :cy="(() => {
-                      const minKm = Math.min(...registrosParaGrafico.map(a => a.km))
-                      const maxKm = Math.max(...registrosParaGrafico.map(a => a.km))
-                      const range = maxKm - minKm || 1
-                      return 100 - ((r.km - minKm) / range) * 80
-                    })()"
-                    r="3.5"
-                    fill="#22d3ee"
-                    stroke="#1e293b"
-                    stroke-width="1"
-                  />
-                </svg>
-                <div class="flex justify-between font-label text-[8px] text-on-surface-variant opacity-80">
-                  <span>{{ formatarDataCriacao(registrosParaGrafico[0]?.data_criacao || '') }}</span>
-                  <span>{{ formatarDataCriacao(registrosParaGrafico[registrosParaGrafico.length - 1]?.data_criacao || '') }}</span>
+              <!-- GRÁFICO 1: RODAGEM DIÁRIA (CIANO) -->
+              <div v-if="abaGraficoAtiva === 'rodagem' && historicoKm" class="bg-surface-container p-3.5 rounded-xl border border-cyan-500/40 space-y-3 animate-in fade-in duration-150">
+                <div class="flex items-center justify-between">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
+                    📈 EVOLUÇÃO E PONTOS DE RODAGEM DO ODÔMETRO
+                  </p>
+                  <span class="font-label text-[8px] text-on-surface-variant opacity-80">
+                    {{ registrosParaGrafico.length }} medições
+                  </span>
                 </div>
-              </div>
-              <div v-else class="text-center py-4 text-on-surface-variant opacity-60 font-label text-xs">
-                Registros insuficientes para exibir o gráfico de odômetro (mínimo 2).
-              </div>
-            </div>
 
-            <!-- ── GRÁFICO 2: BARRAS DUPLAS GANHOS X GASTOS POR DIA DA SEMANA ── -->
-            <div v-if="abaGraficoAtiva === 'comparativo' && inteligencia" class="bg-surface-container p-3 border border-primary-container/40 space-y-3 animate-in fade-in duration-150">
-              <div class="flex items-center justify-between">
-                <p class="font-label text-[9px] font-bold tracking-widest text-primary-container uppercase">
-                  📊 COMPARATIVO DE LADO A LADO: GANHOS (VERDE) X GASTOS (ROSA)
-                </p>
-                <div class="flex gap-2 font-label text-[8px] font-bold uppercase">
-                  <span class="text-primary-container">🟢 Ganhos</span>
-                  <span class="text-secondary">🔴 Gastos</span>
+                <div v-if="historicoKm.registros.length >= 2" class="space-y-2">
+                  <svg viewBox="0 0 320 130" class="w-full h-auto">
+                    <defs>
+                      <linearGradient id="cyanGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.4" />
+                        <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0" />
+                      </linearGradient>
+                    </defs>
+                    <line v-for="i in 4" :key="'g'+i" :x1="30" :y1="10 + (i-1)*30" :x2="310" :y2="10 + (i-1)*30"
+                      stroke="currentColor" class="text-outline-variant" stroke-width="0.5" opacity="0.3" />
+
+                    <!-- Área sombreada sob a linha -->
+                    <polygon
+                      :points="pontosGraficoKm.polygon"
+                      fill="url(#cyanGradient)"
+                    />
+
+                    <!-- Linha principal Ciano -->
+                    <polyline
+                      :points="pontosGraficoKm.polyline"
+                      fill="none"
+                      stroke="#22d3ee"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+
+                    <!-- Pontos -->
+                    <circle v-for="pt in pontosGraficoKm.circles" :key="'pt'+pt.id"
+                      :cx="pt.x"
+                      :cy="pt.y"
+                      r="4" fill="#0891b2" stroke="#ffffff" stroke-width="1.5" />
+                  </svg>
+                </div>
+                <div v-else class="text-center py-4 text-on-surface-variant">
+                  <p class="font-label text-xs tracking-widest uppercase opacity-60">São necessárias pelo menos 2 medições de KM para gerar o gráfico</p>
                 </div>
               </div>
 
-              <div class="space-y-3">
-                <div v-for="d in comparativoGanhosDespesasDias" :key="d.dia_semana" class="space-y-1">
-                  <div class="flex justify-between font-label text-[9px] font-bold uppercase">
-                    <span class="text-on-surface">{{ d.label }}</span>
-                    <span :class="d.lucro >= 0 ? 'text-primary-container' : 'text-secondary'">
-                      Lucro: {{ formatarReais(d.lucro) }}
-                    </span>
-                  </div>
-
-                  <!-- Barras Duplas Esmeralda x Rosa -->
-                  <div class="grid grid-cols-2 gap-1.5">
-                    <!-- Barra de Ganho -->
-                    <div class="h-4 bg-surface-container-high relative overflow-hidden flex items-center justify-end pr-1">
-                      <div class="h-full bg-primary-container absolute left-0 top-0 transition-all duration-500"
-                        :style="{ width: barPercent(d.ganho.toString(), maxValorComparativo) + '%' }" />
-                      <span class="relative z-10 font-headline font-bold text-[8px] text-on-primary-container">
-                        {{ d.ganho > 0 ? formatarReais(d.ganho) : '' }}
-                      </span>
-                    </div>
-                    <!-- Barra de Gastos -->
-                    <div class="h-4 bg-surface-container-high relative overflow-hidden flex items-center justify-start pl-1">
-                      <div class="h-full bg-secondary/80 absolute left-0 top-0 transition-all duration-500"
-                        :style="{ width: barPercent(d.despesa.toString(), maxValorComparativo) + '%' }" />
-                      <span class="relative z-10 font-headline font-bold text-[8px] text-white">
-                        {{ d.despesa > 0 ? formatarReais(d.despesa) : '' }}
-                      </span>
-                    </div>
-                  </div>
+              <!-- GRÁFICO 2: EXTRATO COMPACTO DO ODÔMETRO -->
+              <div v-if="abaGraficoAtiva === 'extrato' && historicoKm" class="bg-surface-container p-3.5 rounded-xl border border-cyan-500/40 space-y-2 animate-in fade-in duration-150">
+                <div class="flex items-center justify-between">
+                  <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
+                    📋 HISTÓRICO COMPACTO DE REGISTROS DE KM
+                  </p>
+                  <span class="font-label text-[8px] text-on-surface-variant uppercase">
+                    Pág {{ paginaKmAtual }} / {{ totalPaginasKm }}
+                  </span>
                 </div>
-              </div>
-            </div>
 
-            <!-- ── GRÁFICO 4: EXTRATO COMPACTO E PAGINADO DO ODÔMETRO ── -->
-            <div v-if="abaGraficoAtiva === 'extrato' && historicoKm" class="bg-surface-container p-3 border border-cyan-500/40 space-y-2 animate-in fade-in duration-150">
-              <div class="flex items-center justify-between">
-                <p class="font-label text-[9px] font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase">
-                  📋 HISTÓRICO COMPACTO DE REGISTROS DE KM
-                </p>
-                <span class="font-label text-[8px] text-on-surface-variant uppercase">
-                  Pág {{ paginaKmAtual }} / {{ totalPaginasKm }}
-                </span>
-              </div>
+                <div v-if="!historicoKm.registros.length" class="text-center py-4 text-on-surface-variant">
+                  <p class="font-label text-xs tracking-widest uppercase opacity-60">Nenhum registro de KM</p>
+                </div>
 
-              <div v-if="!historicoKm.registros.length" class="text-center py-4 text-on-surface-variant">
-                <p class="font-label text-xs tracking-widest uppercase opacity-60">Nenhum registro de KM</p>
-              </div>
-
-              <div v-else class="space-y-1">
-                <ul class="space-y-1">
-                  <li v-for="r in registrosKmPaginados" :key="r.id"
-                    class="flex items-center justify-between py-1.5 px-2 bg-surface-container-high/40 hover:bg-surface-container-high transition-colors">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-6 h-6 flex items-center justify-center flex-shrink-0 bg-cyan-500/10 rounded">
-                        <span class="material-symbols-outlined text-xs text-cyan-500 dark:text-cyan-400">speed</span>
+                <div v-else class="space-y-1">
+                  <ul class="space-y-1">
+                    <li v-for="r in registrosKmPaginados" :key="r.id"
+                      class="flex items-center justify-between py-1.5 px-2 bg-surface-container-high/40 hover:bg-surface-container-high rounded-lg transition-colors">
+                      <div class="flex items-center gap-2.5">
+                        <div class="w-6 h-6 flex items-center justify-center flex-shrink-0 bg-cyan-500/10 rounded">
+                          <span class="material-symbols-outlined text-xs text-cyan-500 dark:text-cyan-400">speed</span>
+                        </div>
+                        <div>
+                          <p class="font-label text-[8px] font-bold tracking-widest text-on-surface-variant uppercase">
+                            {{ formatarDataCriacao(r.data_criacao) }}
+                            <span class="opacity-60">· {{ origemLabel(r.origem) }}</span>
+                          </p>
+                          <p class="font-headline font-bold text-xs text-on-surface">
+                            {{ r.km.toLocaleString('pt-BR') }} km
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p class="font-label text-[8px] font-bold tracking-widest text-on-surface-variant uppercase">
-                          {{ formatarDataCriacao(r.data_criacao) }}
-                          <span class="opacity-60">· {{ origemLabel(r.origem) }}</span>
-                        </p>
-                        <p class="font-headline font-bold text-xs text-on-surface">
-                          {{ r.km.toLocaleString('pt-BR') }} km
-                        </p>
+                      <div class="flex items-center gap-2">
+                        <span v-if="r.variacao !== null"
+                          class="font-label text-[8px] font-bold"
+                          :class="r.variacao >= 0 ? 'text-cyan-600 dark:text-cyan-400' : 'text-secondary'">
+                          {{ r.variacao >= 0 ? '+' : '' }}{{ r.variacao.toLocaleString('pt-BR') }}
+                        </span>
+                        <button @click="removerRegistroKm(r.id)"
+                          class="w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors cursor-pointer">
+                          <span class="material-symbols-outlined text-xs">delete</span>
+                        </button>
                       </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span v-if="r.variacao !== null"
-                        class="font-label text-[8px] font-bold"
-                        :class="r.variacao >= 0 ? 'text-cyan-600 dark:text-cyan-400' : 'text-secondary'">
-                        {{ r.variacao >= 0 ? '+' : '' }}{{ r.variacao.toLocaleString('pt-BR') }}
-                      </span>
-                      <button @click="removerRegistroKm(r.id)"
-                        class="w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors">
-                        <span class="material-symbols-outlined text-xs">delete</span>
-                      </button>
-                    </div>
-                  </li>
-                </ul>
+                    </li>
+                  </ul>
 
                 <!-- Controles de Paginação -->
                 <div v-if="totalPaginasKm > 1" class="flex items-center justify-between pt-2 border-t border-outline-variant/30">
@@ -1556,6 +1713,7 @@ onMounted(async () => {
               </div>
             </div>
           </div>
+        </div>
 
         </template>
 
