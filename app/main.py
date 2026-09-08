@@ -19,26 +19,29 @@ from app.routers.assinaturas import router as assinaturas_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    try:
-        from app.database.base import Base
-        from app.database.session import engine
-        import app.models  # noqa: F401
+    if settings.ambiente == "dev":
+        try:
+            from app.database.base import Base
+            from app.database.session import engine
+            import app.models  # noqa: F401
 
-        Base.metadata.create_all(bind=engine)
-    except Exception as e:
-        print(f"Erro ao verificar tabelas: {e}")
+            Base.metadata.create_all(bind=engine)
+        except Exception as e:
+            print(f"Aviso ao verificar tabelas em dev: {e}")
     yield
 
 app = FastAPI(lifespan=lifespan)
 
+origens_cors = list(set(settings.cors_origins + [
+    "http://localhost:5173",
+    "https://gestaomotoca.com.br",
+    "https://www.gestaomotoca.com.br",
+]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",          # Para quando você rodar o front local
-        "https://gestaomoto.netlify.app", # Substitua pelo SEU link exato do Netlify
-        "https://motoca.atlasdacopa.com",
-    ],
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|.*\.atlasdacopa\.com|.*\.trycloudflare\.com|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.\d+\.\d+\.\d+)(:\d+)?",
+    allow_origins=origens_cors,
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|.*gestaomotoca\.com\.br|.*\.atlasdacopa\.com|.*\.trycloudflare\.com|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.\d+\.\d+\.\d+|179\.199\.\d+\.\d+)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
