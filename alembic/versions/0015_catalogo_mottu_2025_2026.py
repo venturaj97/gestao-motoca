@@ -1,6 +1,6 @@
 """Catálogo de motos expandido com Mottu, anos 2025/2026 e modelos populares
 
-Revision ID: 0015_motos_catalogo_mottu_e_anos_2025_2026
+Revision ID: 0015_catalogo_mottu_2025_2026
 Revises: 0014_intervalo_troca_oleo_moto
 Create Date: 2026-09-07
 """
@@ -8,7 +8,7 @@ Create Date: 2026-09-07
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0015_motos_catalogo_mottu_e_anos_2025_2026"
+revision = "0015_catalogo_mottu_2025_2026"
 down_revision = "0014_intervalo_troca_oleo_moto"
 branch_labels = None
 depends_on = None
