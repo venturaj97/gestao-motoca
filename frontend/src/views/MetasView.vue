@@ -625,11 +625,11 @@ onMounted(carregar)
                 <div class="progress-bar progress-bar--cofre">
                   <div
                     class="progress-bar__fill progress-bar__fill--cofre"
-                    :style="{ width: Math.min(cofre.percentual_meta, 100) + '%' }"
+                    :style="{ width: Math.min(parseFloat(cofre.percentual_meta), 100) + '%' }"
                   />
                 </div>
                 <div class="cofre-card__progress-info">
-                  <span>{{ cofre.percentual_meta.toFixed(0) }}% alcançado</span>
+                  <span>{{ parseFloat(cofre.percentual_meta).toFixed(0) }}% alcançado</span>
                   <span>Faltam {{ formatarReais(cofre.valor_restante) }}</span>
                 </div>
 

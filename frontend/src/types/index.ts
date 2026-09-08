@@ -458,7 +458,7 @@ export interface CofreResposta {
   porcentagem_autoguarda: string
   ativa: boolean
   valor_restante: string
-  percentual_meta: number
+  percentual_meta: string
   data_criacao: string
 }
 
