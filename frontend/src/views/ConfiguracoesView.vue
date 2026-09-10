@@ -287,6 +287,24 @@ watch(lancDataFim, (novaData) => {
     lancDataInicio.value = novaData
   }
 })
+
+function aoAlterarLancDataInicio(novaData: string): void {
+  if (!novaData) return
+  lancDataInicio.value = novaData > hojeIso ? hojeIso : novaData
+  if (lancDataFim.value && lancDataInicio.value > lancDataFim.value) {
+    lancDataFim.value = lancDataInicio.value
+  }
+  carregarLancamentos(1)
+}
+
+function aoAlterarLancDataFim(novaData: string): void {
+  if (!novaData) return
+  lancDataFim.value = novaData > hojeIso ? hojeIso : novaData
+  if (lancDataInicio.value && lancDataFim.value < lancDataInicio.value) {
+    lancDataInicio.value = lancDataFim.value
+  }
+  carregarLancamentos(1)
+}
 const lancPagina = ref(1)
 const lancTotalPaginas = ref(1)
 const lancTotal = ref(0)
@@ -749,19 +767,32 @@ onMounted(async () => {
             <button class="h-9 text-[9px] uppercase border border-outline-variant" @click="periodoRapidoLancamentos(30)">30 dias</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <AppDateInput v-model="lancDataInicio" tone="system" :disable-future="true" :max="lancDataFim || hojeIso" />
-            <AppDateInput v-model="lancDataFim" tone="system" :disable-future="true" :min="lancDataInicio || undefined" :max="hojeIso" />
+            <AppDateInput
+              :model-value="lancDataInicio"
+              tone="system"
+              :disable-future="true"
+              :max="hojeIso"
+              @update:model-value="aoAlterarLancDataInicio"
+            />
+            <AppDateInput
+              :model-value="lancDataFim"
+              tone="system"
+              :disable-future="true"
+              :min="lancDataInicio || undefined"
+              :max="hojeIso"
+              @update:model-value="aoAlterarLancDataFim"
+            />
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <select v-model="lancTipoFiltro" class="tactical-input px-3.5 py-2 text-sm">
-              <option value="TODOS">TODOS</option>
-              <option value="GANHO">GANHO</option>
-              <option value="DESPESA">DESPESA</option>
+          <div>
+            <select
+              v-model="lancTipoFiltro"
+              class="tactical-input px-3.5 py-2 text-sm w-full"
+              @change="carregarLancamentos(1)"
+            >
+              <option value="TODOS">TODOS OS TIPOS</option>
+              <option value="GANHO">SOMENTE GANHOS</option>
+              <option value="DESPESA">SOMENTE DESPESAS</option>
             </select>
-            <button class="h-10 bg-white dark:bg-surface-container-high border border-outline dark:border-outline-variant text-on-surface font-label text-xs font-bold uppercase hover:bg-surface-variant dark:hover:bg-surface-bright transition-all shadow-sm active:scale-[0.98] flex items-center justify-center gap-1" @click="carregarLancamentos(1)">
-              <span class="material-symbols-outlined text-sm">check_circle</span>
-              Aplicar
-            </button>
           </div>
         </div>
 

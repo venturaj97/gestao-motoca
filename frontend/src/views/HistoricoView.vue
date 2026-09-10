@@ -486,18 +486,26 @@ function aplicarPeriodoRapido(modo: Exclude<ModoPeriodo, 'PERSONALIZADO'>): void
   carregarTransacoes(1)
 }
 
-function aplicarPeriodoPersonalizado(): void {
-  if (!dataInicio.value || !dataFim.value) {
-    erro.value = 'Selecione data de início e fim.'
-    return
-  }
-  if (dataInicio.value > dataFim.value) {
-    erro.value = 'Data inicial não pode ser maior que a data final.'
-    return
+function aoAlterarDataInicio(novaData: string): void {
+  if (!novaData) return
+  dataInicio.value = novaData
+  if (dataFim.value && novaData > dataFim.value) {
+    dataFim.value = novaData
   }
   modoPeriodo.value = 'PERSONALIZADO'
   carregarTransacoes(1)
 }
+
+function aoAlterarDataFim(novaData: string): void {
+  if (!novaData) return
+  dataFim.value = novaData
+  if (dataInicio.value && novaData < dataInicio.value) {
+    dataInicio.value = novaData
+  }
+  modoPeriodo.value = 'PERSONALIZADO'
+  carregarTransacoes(1)
+}
+
 
 function mudarTipoFiltro(tipo: TipoLancamento | 'TODOS') {
   filtroTipo.value = tipo
@@ -790,16 +798,20 @@ onMounted(async () => {
             </button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <AppDateInput v-model="dataInicio" tone="system" :disable-future="true" :max="dataFim || undefined" />
-            <AppDateInput v-model="dataFim" tone="system" :disable-future="true" :min="dataInicio || undefined" />
+            <AppDateInput
+              :model-value="dataInicio"
+              tone="system"
+              :disable-future="true"
+              @update:model-value="aoAlterarDataInicio"
+            />
+            <AppDateInput
+              :model-value="dataFim"
+              tone="system"
+              :disable-future="true"
+              :min="dataInicio || undefined"
+              @update:model-value="aoAlterarDataFim"
+            />
           </div>
-          <button
-            class="w-full py-2.5 bg-white dark:bg-surface-container-high border border-outline dark:border-outline-variant text-on-surface font-label text-[10px] font-bold tracking-widest uppercase hover:bg-surface-variant dark:hover:bg-surface-bright transition-all shadow-sm active:scale-[0.98] flex items-center justify-center gap-1.5"
-            @click="aplicarPeriodoPersonalizado"
-          >
-            <span class="material-symbols-outlined text-sm">check_circle</span>
-            APLICAR PERÍODO
-          </button>
 
           <div class="flex justify-end">
             <button

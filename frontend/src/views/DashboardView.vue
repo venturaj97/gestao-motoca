@@ -185,18 +185,26 @@ function aplicarPeriodoRapido(modo: Exclude<ModoPeriodo, 'PERSONALIZADO'>): void
   carregar()
 }
 
-function aplicarPeriodoPersonalizado(): void {
-  if (!dataInicio.value || !dataFim.value) {
-    erroCarregar.value = 'Selecione data de início e fim.'
-    return
-  }
-  if (dataInicio.value > dataFim.value) {
-    erroCarregar.value = 'Data inicial não pode ser maior que a data final.'
-    return
+function aoAlterarDataInicio(novaData: string): void {
+  if (!novaData) return
+  dataInicio.value = novaData
+  if (dataFim.value && novaData > dataFim.value) {
+    dataFim.value = novaData
   }
   modoPeriodo.value = 'PERSONALIZADO'
   carregar()
 }
+
+function aoAlterarDataFim(novaData: string): void {
+  if (!novaData) return
+  dataFim.value = novaData
+  if (dataInicio.value && novaData < dataInicio.value) {
+    dataInicio.value = novaData
+  }
+  modoPeriodo.value = 'PERSONALIZADO'
+  carregar()
+}
+
 
 // ── Carregar dados ────────────────────────────────────────────
 async function carregar() {
@@ -468,13 +476,20 @@ onMounted(async () => {
             <div class="custom-period">
               <p class="label-overline">PERSONALIZADO</p>
               <div class="grid grid-cols-2 gap-2">
-                <AppDateInput v-model="dataInicio" tone="system" :disable-future="true" :max="dataFim || undefined" />
-                <AppDateInput v-model="dataFim" tone="system" :disable-future="true" :min="dataInicio || undefined" />
+                <AppDateInput
+                  :model-value="dataInicio"
+                  tone="system"
+                  :disable-future="true"
+                  @update:model-value="aoAlterarDataInicio"
+                />
+                <AppDateInput
+                  :model-value="dataFim"
+                  tone="system"
+                  :disable-future="true"
+                  :min="dataInicio || undefined"
+                  @update:model-value="aoAlterarDataFim"
+                />
               </div>
-              <button class="btn-apply" @click="aplicarPeriodoPersonalizado">
-                <span class="material-symbols-outlined text-sm">check_circle</span>
-                APLICAR PERÍODO
-              </button>
             </div>
           </section>
 
@@ -777,27 +792,6 @@ onMounted(async () => {
   gap: 0.5rem;
 }
 
-.btn-apply {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  width: 100%;
-  padding: 0.625rem;
-  background: rgb(var(--color-surface));
-  border: 1px solid rgb(var(--color-outline));
-  color: rgb(var(--color-on-surface));
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.btn-apply:hover {
-  background: rgb(var(--color-surface-variant));
-}
 
 /* ─── Erro ───────────────────────────────────────────────── */
 .error-banner {
