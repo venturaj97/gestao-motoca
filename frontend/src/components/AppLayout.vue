@@ -173,29 +173,29 @@ function logout() {
     <div class="main-area">
       <!-- Topbar mobile -->
       <header class="topbar-mobile">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
           <button
             v-if="route.name !== 'dashboard'"
-            class="topbar-icon-btn text-on-surface-variant hover:text-primary-container p-1"
+            class="topbar-icon-btn text-on-surface-variant hover:text-primary-container shrink-0"
             title="Voltar"
             @click="router.back()"
           >
             <span class="material-symbols-outlined text-2xl">arrow_back</span>
           </button>
-          <div class="w-8 h-8 bg-surface-container-highest flex items-center justify-center">
-            <span class="font-headline font-black text-primary-container text-sm">
+          <div class="w-7 h-7 rounded-md bg-surface-container-highest flex items-center justify-center shrink-0">
+            <span class="font-headline font-black text-primary-container text-xs">
               {{ primeiroNome.charAt(0) }}
             </span>
           </div>
-          <h1 class="text-primary-container font-headline font-black text-base tracking-tight uppercase">
+          <h1 class="text-primary-container font-headline font-black text-xs sm:text-sm tracking-tight uppercase truncate">
             GESTÃO MOTOCA
           </h1>
         </div>
 
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1 shrink-0">
           <button
             v-if="auth.ehPro"
-            class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[9px] font-black text-amber-300 border border-amber-400/40 uppercase whitespace-nowrap"
+            class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[9px] font-black text-amber-300 border border-amber-400/40 uppercase whitespace-nowrap min-h-[30px] flex items-center"
             title="Plano PRO Ativo"
             @click="router.push('/configuracoes')"
           >
@@ -203,7 +203,7 @@ function logout() {
           </button>
           <button
             v-else
-            class="rounded-full bg-amber-400 px-2.5 py-1 text-[9px] font-black text-amber-950 uppercase shadow-sm whitespace-nowrap min-h-[32px] flex items-center justify-center"
+            class="rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-amber-950 uppercase shadow-sm whitespace-nowrap min-h-[30px] flex items-center justify-center"
             title="Assinar Gestão Motoca PRO"
             @click="router.push('/configuracoes')"
           >
@@ -459,7 +459,7 @@ function logout() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 1.25rem;
+  padding: 0 0.875rem;
   height: 4rem;
   background: rgb(var(--color-background));
   border-bottom: 1px solid rgb(var(--color-outline-variant) / 0.3);
@@ -483,19 +483,31 @@ function logout() {
   background: transparent;
   border: none;
   cursor: pointer;
-  padding: 0.375rem;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0.25rem;
   display: flex;
   align-items: center;
-  transition: color 0.15s;
+  justify-content: center;
+  border-radius: 0.5rem;
+  transition: all 0.15s ease;
+  touch-action: manipulation;
+}
+
+.topbar-icon-btn:active {
+  transform: scale(0.92);
+  background: rgb(var(--color-surface-container-high) / 0.5);
 }
 
 .topbar-icon-btn:hover,
 .topbar-icon-btn--active {
   color: rgb(var(--color-primary-container));
+  background: rgb(var(--color-surface-container));
 }
 
 .topbar-icon-btn--danger:hover {
   color: rgb(var(--color-secondary));
+  background: rgb(var(--color-secondary) / 0.1);
 }
 
 /* ─── Bottom Nav (mobile only) ───────────────────────────── */

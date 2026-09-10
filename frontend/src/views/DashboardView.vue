@@ -81,6 +81,25 @@ const saldoPositivo = computed(() => {
 
 const alertas = computed(() => visao.value?.resumo_executivo ?? [])
 
+function alertaIcone(alerta: string): { icone: string; cor: string } {
+  const txt = alerta.toLowerCase()
+  if (
+    txt.includes('critico') ||
+    txt.includes('crítico') ||
+    txt.includes('atenção') ||
+    txt.includes('atencao') ||
+    txt.includes('negativo') ||
+    txt.includes('estourad') ||
+    txt.includes('exige')
+  ) {
+    return { icone: 'warning', cor: 'text-amber-500' }
+  }
+  if (txt.includes('positivo') || txt.includes('melhor') || txt.includes('excelente')) {
+    return { icone: 'trending_up', cor: 'text-emerald-500' }
+  }
+  return { icone: 'info', cor: 'text-primary-container' }
+}
+
 const totalLancamentosAprox = computed(() => {
   const g = parseFloat(visao.value?.ganho?.total_periodo ?? '0')
   const d = parseFloat(visao.value?.despesa?.total_periodo ?? '0')
@@ -558,17 +577,20 @@ onMounted(async () => {
             </div>
           </section>
 
-          <!-- Alertas -->
+          <!-- Alertas e Insights -->
           <div v-if="alertas.length" class="alerts-card">
-            <p class="label-overline text-secondary">ALERTAS DO PERÍODO</p>
-            <ul class="space-y-1.5 mt-2">
+            <p class="label-overline text-on-surface-variant">RESUMO & ALERTAS DO PERÍODO</p>
+            <ul class="space-y-2 mt-2">
               <li
                 v-for="(alerta, i) in alertas"
                 :key="i"
-                class="flex items-start gap-2 text-xs text-on-surface-variant font-body"
+                class="flex items-start gap-2 text-xs text-on-surface font-body leading-snug"
               >
-                <span class="material-symbols-outlined text-secondary text-sm mt-0.5 flex-shrink-0">warning</span>
-                {{ alerta }}
+                <span
+                  class="material-symbols-outlined text-sm mt-0.5 flex-shrink-0"
+                  :class="alertaIcone(alerta).cor"
+                >{{ alertaIcone(alerta).icone }}</span>
+                <span>{{ alerta }}</span>
               </li>
             </ul>
           </div>
@@ -840,17 +862,17 @@ onMounted(async () => {
 /* ─── Ações rápidas ──────────────────────────────────────── */
 .actions-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.625rem;
 }
 
 .action-card {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
   background: rgb(var(--color-surface));
   border: 2px solid rgb(var(--color-outline-variant));
-  padding: 0.875rem;
+  padding: 0.75rem 0.625rem;
   cursor: pointer;
   transition: all 0.2s;
   text-align: left;
@@ -875,8 +897,8 @@ onMounted(async () => {
 }
 
 .action-card__icon {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -912,14 +934,13 @@ onMounted(async () => {
 }
 
 .action-card__title {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: rgb(var(--color-on-surface));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.15;
 }
 
 .action-card__sub {
@@ -929,6 +950,7 @@ onMounted(async () => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-top: 2px;
 }
 
 /* ─── Alertas ────────────────────────────────────────────── */
@@ -936,6 +958,6 @@ onMounted(async () => {
   background: rgb(var(--color-surface-container-lowest));
   padding: 1.25rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(var(--color-secondary) / 0.3);
+  border: 1px solid rgb(var(--color-outline-variant) / 0.5);
 }
 </style>

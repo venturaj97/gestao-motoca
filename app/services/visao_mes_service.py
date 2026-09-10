@@ -37,17 +37,17 @@ def _montar_resumo_executivo(
     total_despesa = Decimal(despesa["total_periodo"])
 
     if saldo_mes > 0:
-        mensagens.append(f"Saldo positivo no mes: R$ {saldo_mes:.2f}.")
+        mensagens.append(f"Saldo positivo no mês: R$ {saldo_mes:.2f}.")
     elif saldo_mes < 0:
-        mensagens.append(f"Saldo negativo no mes: R$ {abs(saldo_mes):.2f}.")
+        mensagens.append(f"Saldo negativo no mês: R$ {abs(saldo_mes):.2f}.")
     else:
-        mensagens.append("Saldo do mes esta zerado.")
+        mensagens.append("Saldo do mês está zerado.")
 
     if total_ganho > 0:
         relacao = (total_despesa / total_ganho) * Decimal("100")
-        mensagens.append(f"Despesas representam {relacao:.1f}% dos ganhos do mes.")
+        mensagens.append(f"Despesas representam {relacao:.1f}% dos ganhos do mês.")
     else:
-        mensagens.append("Ainda nao ha ganhos registrados no mes para comparar despesas.")
+        mensagens.append("Ainda não há ganhos registrados no mês para comparar despesas.")
 
     melhor_ganho = ganho.get("melhor_dia_semana")
     if melhor_ganho:
@@ -63,9 +63,9 @@ def _montar_resumo_executivo(
 
     qtd_alertas_criticos = sum(1 for alerta in alertas_mensais if alerta["status"] in {"estourada", "atencao"})
     if qtd_alertas_criticos > 0:
-        mensagens.append(f"Voce possui {qtd_alertas_criticos} alerta(s) mensal(is) que exigem atencao.")
+        mensagens.append(f"Você possui {qtd_alertas_criticos} alerta(s) mensal(is) que exige(m) atenção.")
     else:
-        mensagens.append("Nao ha alertas mensais criticos no momento.")
+        mensagens.append("Não há alertas mensais críticos no momento.")
 
     return mensagens
 

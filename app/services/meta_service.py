@@ -118,9 +118,15 @@ def _inicio_fim_periodo(data_ref: date, periodo: str) -> tuple[date, date]:
 def _status_meta(tipo: str, realizado: Decimal, valor_meta: Decimal, progresso_periodo: Decimal, meta_diaria: Decimal, dias_restantes: int) -> tuple[str, str]:
     if tipo == "GANHO":
         if realizado >= valor_meta:
-            return "atingida", "Meta de ganho batida! Excelente trabalho."
-        if dias_restantes > 0 and meta_diaria > 0:
-            return "em_andamento", f"Faltam {dias_restantes} dias de trampo. Meta necessária: R$ {meta_diaria:.2f}/dia."
+            return "atingida", "Meta batida! Excelente trabalho."
+        if valor_meta > 0 and progresso_periodo > 0:
+            pct_meta = realizado / valor_meta
+            if pct_meta >= progresso_periodo:
+                return "em_andamento", "Ritmo excelente! No caminho certo para bater a meta."
+            elif pct_meta >= progresso_periodo * Decimal("0.75"):
+                return "em_andamento", "Ritmo moderado. Mantenha o foco para bater a meta."
+            else:
+                return "em_andamento", "Acelere um pouco para atingir a meta no prazo previsto."
         return "em_andamento", "Meta de ganho em andamento."
 
     # DESPESA

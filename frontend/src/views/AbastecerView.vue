@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMotoStore } from '@/stores/moto'
 import { criarAbastecimento } from '@/api/abastecimentos'
@@ -27,6 +27,21 @@ function hojeLocal(): string {
 const dataAbastecimento = ref(hojeLocal())
 
 const categoriasFiltradas = ref<CategoriaResposta[]>([])
+const mostrarTodasCategorias = ref(false)
+
+function normalizarTexto(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+const categoriasExibidas = computed(() => {
+  if (mostrarTodasCategorias.value) return categoriasFiltradas.value
+  const combustiveis = categoriasFiltradas.value.filter(c => {
+    const n = normalizarTexto(c.nome)
+    return n.includes('combustivel') || n.includes('gasolina') || n.includes('abastec') || n.includes('posto')
+  })
+  return combustiveis.length > 0 ? combustiveis : categoriasFiltradas.value
+})
+
 const carregando   = ref(false)
 const enviando     = ref(false)
 const erro         = ref('')
@@ -53,13 +68,16 @@ async function carregar() {
     const todas = await listarCategorias()
     // Filtra apenas categorias de DESPESA ativas (abastecimento é despesa)
     categoriasFiltradas.value = todas.filter(c => c.ativo && c.tipo === 'DESPESA')
-    // Auto-seleciona se houver exatamente uma categoria de combustível
-    const combustivel = categoriasFiltradas.value.find(c =>
-      c.nome.toLowerCase().includes('combustível') ||
-      c.nome.toLowerCase().includes('gasolina') ||
-      c.nome.toLowerCase().includes('abastec')
-    )
-    if (combustivel) categoriaId.value = combustivel.id
+    // Auto-seleciona se houver categoria de combustível
+    const combustivel = categoriasFiltradas.value.find(c => {
+      const n = normalizarTexto(c.nome)
+      return n.includes('combustivel') || n.includes('gasolina') || n.includes('abastec')
+    })
+    if (combustivel) {
+      categoriaId.value = combustivel.id
+    } else if (categoriasFiltradas.value.length > 0) {
+      categoriaId.value = categoriasFiltradas.value[0].id
+    }
   } catch {
     erro.value = 'Erro ao carregar categorias.'
   } finally {
@@ -174,10 +192,20 @@ onMounted(carregar)
 
         <!-- Categoria -->
         <div>
-          <label class="block font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant mb-2 uppercase">CATEGORIA</label>
+          <div class="flex items-center justify-between mb-2">
+            <label class="font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant uppercase">CATEGORIA</label>
+            <button
+              v-if="categoriasFiltradas.length > categoriasExibidas.length || mostrarTodasCategorias"
+              type="button"
+              class="font-label text-[10px] text-primary-container font-bold uppercase tracking-wider hover:underline cursor-pointer"
+              @click="mostrarTodasCategorias = !mostrarTodasCategorias"
+            >
+              {{ mostrarTodasCategorias ? 'Mostrar menos' : '+ Outras categorias' }}
+            </button>
+          </div>
           <div v-if="carregando" class="h-10 bg-surface-container-low animate-pulse" />
           <div v-else class="flex flex-wrap gap-2">
-            <button v-for="cat in categoriasFiltradas" :key="cat.id"
+            <button v-for="cat in categoriasExibidas" :key="cat.id"
               type="button"
               class="h-10 px-4 font-label text-[10px] font-bold tracking-wider uppercase transition-all border-b-2"
               :class="categoriaId === cat.id

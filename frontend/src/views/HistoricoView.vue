@@ -1277,10 +1277,10 @@ onMounted(async () => {
               </div>
             </div>
 
-            <!-- RESUMO EXECUTIVO (INSIGHTS DA IA MOTOBOM) -->
+            <!-- RESUMO EXECUTIVO (INSIGHTS DA IA MOTOCA) -->
             <div v-if="inteligencia.insights.length" class="space-y-2 pt-1">
               <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-                💡 RESUMO EXECUTIVO DO MOTOBOM
+                💡 RESUMO EXECUTIVO DO MOTOCA
               </p>
               <div class="bg-surface-container p-3.5 rounded-xl space-y-2 border border-purple-500/30">
                 <div v-for="(insight, idx) in inteligencia.insights" :key="idx"
