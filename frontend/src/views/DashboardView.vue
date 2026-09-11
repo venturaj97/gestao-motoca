@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useMotoStore } from '@/stores/moto'
+import { usePeriodoStore, obterInicioMesAtual } from '@/stores/periodo'
+import type { ModoPeriodo } from '@/stores/periodo'
 import { obterVisaoMes } from '@/api/visaoMes'
 import { obterHistoricoKm } from '@/api/motos'
 import { listarLancamentos } from '@/api/lancamentos'
@@ -14,9 +17,13 @@ import AtualizarKmModal from '@/components/AtualizarKmModal.vue'
 import GuiaPrimeiroAcesso from '@/components/GuiaPrimeiroAcesso.vue'
 import AppLayout from '@/components/AppLayout.vue'
 
-const router    = useRouter()
-const auth      = useAuthStore()
-const motoStore = useMotoStore()
+const router       = useRouter()
+const auth         = useAuthStore()
+const motoStore    = useMotoStore()
+const periodoStore = usePeriodoStore()
+
+// ── Estado do Período Compartilhado ───────────────────────────
+const { modoPeriodo, dataInicio, dataFim, faixaPeriodo } = storeToRefs(periodoStore)
 
 // ── Estado ───────────────────────────────────────────────────
 const visao          = ref<VisaoMesResposta | null>(null)
@@ -27,12 +34,6 @@ const modalKmIniciarComOleo = ref(false)
 
 const telemetriaMoto = ref<MotoHistoricoKmResumo | null>(null)
 const carregandoTelemetria = ref(false)
-
-type ModoPeriodo = 'HOJE' | 'SEMANA' | 'MES' | 'PERSONALIZADO'
-
-const modoPeriodo = ref<ModoPeriodo>('HOJE')
-const dataInicio  = ref('')
-const dataFim     = ref('')
 
 const kmRestantesOleo = computed(() => telemetriaMoto.value?.previsao_troca_oleo_km ?? null)
 const diasRestantesOleo = computed(() => telemetriaMoto.value?.previsao_troca_oleo_dias ?? null)
@@ -113,95 +114,20 @@ const tituloSaldo = computed(() => {
   return 'SALDO DO MÊS'
 })
 
-const faixaPeriodo = computed(() => {
-  if (!dataInicio.value || !dataFim.value) return ''
-  const inicio = formatarIsoParaBr(dataInicio.value)
-  const fim    = formatarIsoParaBr(dataFim.value)
-  return inicio === fim ? inicio : `${inicio} até ${fim}`
-})
-
-function formatarDataIso(data: Date): string {
-  const ano = data.getFullYear()
-  const mes = String(data.getMonth() + 1).padStart(2, '0')
-  const dia = String(data.getDate()).padStart(2, '0')
-  return `${ano}-${mes}-${dia}`
-}
-
-function formatarIsoParaBr(iso: string): string {
-  const [ano, mes, dia] = iso.split('-')
-  if (!ano || !mes || !dia) return iso
-  return `${dia}/${mes}/${ano}`
-}
-
-function obterInicioSemanaAtual(): Date {
-  const hoje    = new Date()
-  const inicio  = new Date(hoje)
-  const diaSemana   = inicio.getDay()
-  const deslocamento = diaSemana === 0 ? 6 : diaSemana - 1
-  inicio.setDate(inicio.getDate() - deslocamento)
-  return inicio
-}
-
-function obterFimSemanaAtual(): Date {
-  const inicio = obterInicioSemanaAtual()
-  const fim    = new Date(inicio)
-  fim.setDate(inicio.getDate() + 6)
-  return fim
-}
-
-function obterInicioMesAtual(): Date {
-  const hoje = new Date()
-  return new Date(hoje.getFullYear(), hoje.getMonth(), 1)
-}
-
-function obterFimMesAtual(): Date {
-  const hoje = new Date()
-  return new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0)
-}
-
 function aplicarPeriodoRapido(modo: Exclude<ModoPeriodo, 'PERSONALIZADO'>): void {
-  modoPeriodo.value = modo
-  const hoje = new Date()
-
-  if (modo === 'HOJE') {
-    const isoHoje = formatarDataIso(hoje)
-    dataInicio.value = isoHoje
-    dataFim.value    = isoHoje
-    carregar()
-    return
-  }
-
-  if (modo === 'SEMANA') {
-    dataInicio.value = formatarDataIso(obterInicioSemanaAtual())
-    const fimSemana = obterFimSemanaAtual()
-    dataFim.value    = formatarDataIso(fimSemana > hoje ? hoje : fimSemana)
-    carregar()
-    return
-  }
-
-  dataInicio.value = formatarDataIso(obterInicioMesAtual())
-  const fimMes = obterFimMesAtual()
-  dataFim.value    = formatarDataIso(fimMes > hoje ? hoje : fimMes)
+  periodoStore.aplicarPeriodoRapido(modo)
   carregar()
 }
 
 function aoAlterarDataInicio(novaData: string): void {
   if (!novaData) return
-  dataInicio.value = novaData
-  if (dataFim.value && novaData > dataFim.value) {
-    dataFim.value = novaData
-  }
-  modoPeriodo.value = 'PERSONALIZADO'
+  periodoStore.definirDataInicio(novaData)
   carregar()
 }
 
 function aoAlterarDataFim(novaData: string): void {
   if (!novaData) return
-  dataFim.value = novaData
-  if (dataInicio.value && novaData < dataInicio.value) {
-    dataInicio.value = novaData
-  }
-  modoPeriodo.value = 'PERSONALIZADO'
+  periodoStore.definirDataFim(novaData)
   carregar()
 }
 
@@ -282,7 +208,8 @@ onMounted(async () => {
     await motoStore.carregarMotos()
   }
   carregarTelemetriaMoto()
-  aplicarPeriodoRapido('HOJE')
+  periodoStore.inicializar()
+  await carregar()
   verificarLancamentosConta()
 })
 </script>

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { listarLancamentos, excluirLancamentosLote } from '@/api/lancamentos'
 import { obterHistoricoKm, excluirHistoricoKm, registrarHistoricoKm } from '@/api/motos'
 import { obterInteligenciaResumo } from '@/api/inteligencia'
 import { useMotoStore } from '@/stores/moto'
 import { useAuthStore } from '@/stores/auth'
+import { usePeriodoStore } from '@/stores/periodo'
+import type { ModoPeriodo } from '@/stores/periodo'
 import OverlayAssinaturaPro from '@/components/OverlayAssinaturaPro.vue'
 import type {
   LancamentoResposta, TipoLancamento,
@@ -18,9 +21,13 @@ import AppLayout from '@/components/AppLayout.vue'
 import { exportarExtratoPdf } from '@/utils/extrato_pdf'
 import { exportarExtratoCsv } from '@/utils/extrato_csv'
 
-const router   = useRouter()
-const motoStore = useMotoStore()
-const authStore = useAuthStore()
+const router       = useRouter()
+const motoStore    = useMotoStore()
+const authStore    = useAuthStore()
+const periodoStore = usePeriodoStore()
+
+// ── Estado do Período Compartilhado ───────────────────────────
+const { modoPeriodo, dataInicio, dataFim, faixaPeriodo } = storeToRefs(periodoStore)
 
 // ── 2 Abas Táticas: Transações vs Relatórios ─────────────────────
 type AbaId = 'transacoes' | 'relatorios'
@@ -35,8 +42,6 @@ const lancamentos  = ref<LancamentoResposta[]>([])
 const carregando   = ref(false)
 const erro         = ref('')
 const filtroTipo   = ref<TipoLancamento | 'TODOS'>('TODOS')
-const dataInicio   = ref('')
-const dataFim      = ref('')
 const paginaAtual  = ref(1)
 const totalRegistros = ref(0)
 const totalPaginas = ref(1)
@@ -45,8 +50,6 @@ const filtroCategoriaNome = ref('')
 const filtroBusca = ref('')
 const filtroValorMin = ref('')
 const filtroValorMax = ref('')
-type ModoPeriodo = 'HOJE' | 'SEMANA' | 'MES' | 'PERSONALIZADO'
-const modoPeriodo = ref<ModoPeriodo>('HOJE')
 
 // ── Estado Seleção & Edição ─────────────────────────────────────
 const modoSelecao = ref(false)
@@ -246,14 +249,6 @@ const tipoFiltroApi = computed(() =>
   filtroTipo.value === 'TODOS' ? undefined : filtroTipo.value
 )
 
-
-const faixaPeriodo = computed(() => {
-  if (!dataInicio.value || !dataFim.value) return ''
-  const inicio = formatarIsoParaBr(dataInicio.value)
-  const fim = formatarIsoParaBr(dataFim.value)
-  return inicio === fim ? inicio : `${inicio} até ${fim}`
-})
-
 const filtrosAtivos = computed(() => {
   const chips: Array<{ chave: 'categoria' | 'busca' | 'min' | 'max'; texto: string }> = []
   if (filtroCategoriaNome.value.trim()) {
@@ -417,19 +412,6 @@ function formatarData(iso: string): string {
   }).toUpperCase()
 }
 
-function formatarDataIso(data: Date): string {
-  const ano = data.getFullYear()
-  const mes = String(data.getMonth() + 1).padStart(2, '0')
-  const dia = String(data.getDate()).padStart(2, '0')
-  return `${ano}-${mes}-${dia}`
-}
-
-function formatarIsoParaBr(iso: string): string {
-  const [ano, mes, dia] = iso.split('-')
-  if (!ano || !mes || !dia) return iso
-  return `${dia}/${mes}/${ano}`
-}
-
 function formatarDataCriacao(iso: string): string {
   try {
     const d = new Date(iso)
@@ -437,72 +419,23 @@ function formatarDataCriacao(iso: string): string {
   } catch { return iso }
 }
 
-function obterInicioSemanaAtual(): Date {
-  const hoje = new Date()
-  const inicio = new Date(hoje)
-  const diaSemana = inicio.getDay()
-  const deslocamento = diaSemana === 0 ? 6 : diaSemana - 1
-  inicio.setDate(inicio.getDate() - deslocamento)
-  return inicio
-}
-
-function obterFimSemanaAtual(): Date {
-  const inicio = obterInicioSemanaAtual()
-  const fim = new Date(inicio)
-  fim.setDate(inicio.getDate() + 6)
-  return fim
-}
-
-function obterInicioMesAtual(): Date {
-  const hoje = new Date()
-  return new Date(hoje.getFullYear(), hoje.getMonth(), 1)
-}
-
-function obterFimMesAtual(): Date {
-  const hoje = new Date()
-  return new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0)
-}
-
 function aplicarPeriodoRapido(modo: Exclude<ModoPeriodo, 'PERSONALIZADO'>): void {
-  modoPeriodo.value = modo
-  const hoje = new Date()
-  if (modo === 'HOJE') {
-    const isoHoje = formatarDataIso(hoje)
-    dataInicio.value = isoHoje
-    dataFim.value = isoHoje
-    carregarTransacoes(1)
-    return
-  }
-  if (modo === 'SEMANA') {
-    dataInicio.value = formatarDataIso(obterInicioSemanaAtual())
-    const fimSemana = obterFimSemanaAtual()
-    dataFim.value = formatarDataIso(fimSemana > hoje ? hoje : fimSemana)
-    carregarTransacoes(1)
-    return
-  }
-  dataInicio.value = formatarDataIso(obterInicioMesAtual())
-  const fimMes = obterFimMesAtual()
-  dataFim.value = formatarDataIso(fimMes > hoje ? hoje : fimMes)
+  periodoStore.aplicarPeriodoRapido(modo)
+  sincronizarAnoMesRelatorio()
   carregarTransacoes(1)
 }
 
 function aoAlterarDataInicio(novaData: string): void {
   if (!novaData) return
-  dataInicio.value = novaData
-  if (dataFim.value && novaData > dataFim.value) {
-    dataFim.value = novaData
-  }
-  modoPeriodo.value = 'PERSONALIZADO'
+  periodoStore.definirDataInicio(novaData)
+  sincronizarAnoMesRelatorio()
   carregarTransacoes(1)
 }
 
 function aoAlterarDataFim(novaData: string): void {
   if (!novaData) return
-  dataFim.value = novaData
-  if (dataInicio.value && novaData < dataInicio.value) {
-    dataInicio.value = novaData
-  }
-  modoPeriodo.value = 'PERSONALIZADO'
+  periodoStore.definirDataFim(novaData)
+  sincronizarAnoMesRelatorio()
   carregarTransacoes(1)
 }
 
@@ -725,7 +658,9 @@ async function handleExportarCsv() {
 onMounted(async () => {
   localStorage.setItem('gm_extrato_consultado', 'true')
   if (!motoStore.carregado) await motoStore.carregarMotos()
-  aplicarPeriodoRapido('HOJE')
+  periodoStore.inicializar()
+  sincronizarAnoMesRelatorio()
+  carregarTransacoes(1)
 })
 </script>
 
