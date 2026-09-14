@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.usuario import Usuario
 from app.models.moto_usuario import MotoUsuario
 from app.models.manutencao import Manutencao
+from app.models.lancamento import Lancamento
 from app.models.categoria import Categoria
 from app.schemas.moto import MotoUsuarioCriar, MotoUsuarioAtualizar, MotoAtualizarKmEntrada
 from app.services.moto_service import (
@@ -91,6 +92,11 @@ def test_calculo_previsao_troca_oleo_dentro_do_prazo(db_session: Session, usuari
         oficina="Oficina Yamalube",
     )
     atualizar_km_rapido(db_session, usuario_teste.id, dados_oleo)
+
+    lanc = db_session.query(Lancamento).filter(Lancamento.usuario_id == usuario_teste.id).first()
+    assert lanc is not None
+    assert lanc.dia_semana is not None
+    assert lanc.periodo is None
 
     # Piloto roda até 10.800 km
     registrar_historico_km(db_session, usuario_teste.id, moto.id, km=10800)

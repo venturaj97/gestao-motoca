@@ -33,6 +33,7 @@ from app.schemas.moto import (
     MotoUsuarioCriar,
     MotoUsuarioCriarPorPlaca,
 )
+from app.services.lancamento_service import _dia_semana_por_data
 
 PLACA_RE = re.compile(r"^[A-Z]{3}(?:[0-9]{4}|[0-9][A-Z][0-9]{2})$")
 
@@ -284,6 +285,7 @@ def atualizar_km_rapido(
             db.flush()
 
         data_ref = dados.data_lancamento or obter_data_hoje_local()
+        dia_semana = _dia_semana_por_data(data_ref)
 
         lancamento = Lancamento(
             usuario_id=usuario_id,
@@ -292,7 +294,8 @@ def atualizar_km_rapido(
             tipo="DESPESA",
             valor=dados.valor_oleo,
             descricao="Troca de Óleo",
-            periodo="CORRIDA",
+            dia_semana=dia_semana,
+            periodo=None,
             data_lancamento=data_ref,
         )
         db.add(lancamento)
