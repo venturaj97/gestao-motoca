@@ -250,18 +250,17 @@ onMounted(async () => {
               </p>
             </div>
           </div>
-          <button class="btn-km" @click="abrirModalKmNormal">
-            <span class="material-symbols-outlined text-xs">edit</span>
-            ATUALIZAR KM
+          <button class="btn-km" title="Atualizar KM do Odômetro" @click="abrirModalKmNormal">
+            <span class="material-symbols-outlined text-[13px]">edit</span>
+            <span>Atualizar</span>
           </button>
         </div>
       </section>
 
-      <!-- ══ Notificação / Alerta de Troca de Óleo ═══════════ -->
-      <section v-if="motoAtiva" class="mb-4">
-        <!-- CASO 1: Usuário PRO (Alertas Inteligentes Ativos) -->
+      <!-- ══ Notificação / Alerta de Troca de Óleo (Exclusivo PRO) ═══════════ -->
+      <section v-if="motoAtiva && auth.ehPro" class="mb-4">
+        <!-- Alertas Inteligentes Ativos para Usuários PRO / Trial -->
         <div
-          v-if="auth.ehPro"
           class="rounded-xl border p-3.5 sm:p-4 shadow-sm transition-all"
           :class="alertaOleoVencido
             ? 'bg-red-500/15 border-red-500/40 text-red-100'
@@ -326,39 +325,6 @@ onMounted(async () => {
               <span class="material-symbols-outlined text-sm">oil_barrel</span>
               <span>Registrar Troca</span>
             </button>
-          </div>
-        </div>
-
-        <!-- CASO 2: Usuário FREE (Incentivo PRO) -->
-        <div
-          v-else
-          class="relative overflow-hidden rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-slate-900/90 to-slate-950 p-3.5 sm:p-4 shadow-sm"
-        >
-          <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div class="flex items-start sm:items-center gap-3">
-              <div class="h-9 w-9 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-lg">oil_barrel</span>
-              </div>
-              <div>
-                <div class="flex items-center gap-2 mb-0.5">
-                  <span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[9px] font-black uppercase text-amber-300 border border-amber-500/30">
-                    EXCLUSIVO PRO ⭐
-                  </span>
-                  <span class="text-xs font-bold text-white uppercase tracking-tight">Alertas de Troca de Óleo</span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-slate-300 leading-snug max-w-xl">
-                  Evite quebras caras no motor! O Plano PRO calcula o ritmo do seu odômetro e avisa com antecedência o momento exato de trocar o óleo (a cada {{ intervaloOleoConfigurado.toLocaleString('pt-BR') }} KM).
-                </p>
-              </div>
-            </div>
-
-            <router-link
-              to="/configuracoes?aba=PLANO"
-              class="h-8 px-3 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-headline font-black text-[10px] uppercase shadow hover:from-amber-300 hover:to-yellow-400 transition-all flex items-center justify-center gap-1 shrink-0 w-full sm:w-auto"
-            >
-              <span>Ativar no PRO ⭐</span>
-              <span class="material-symbols-outlined text-xs">arrow_forward</span>
-            </router-link>
           </div>
         </div>
       </section>
@@ -606,17 +572,17 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   background: rgb(var(--color-surface-container));
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 0.85rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(var(--color-primary-container) / 0.3);
+  border: 1px solid rgb(var(--color-primary-container) / 0.25);
   margin-top: 0.75rem;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 @media (min-width: 640px) {
   .odometer-card {
     margin-top: 0;
-    min-width: 280px;
+    min-width: 250px;
   }
 }
 
@@ -631,17 +597,19 @@ onMounted(async () => {
 .btn-km {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.375rem 0.75rem;
+  gap: 0.2rem;
+  padding: 0.25rem 0.5rem;
   background: rgb(var(--color-primary-container) / 0.1);
   border: 1px solid rgb(var(--color-primary-container) / 0.3);
   color: rgb(var(--color-primary-container));
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  border-radius: 0.375rem;
   cursor: pointer;
   transition: all 0.15s;
+  white-space: nowrap;
 }
 
 .btn-km:hover {
