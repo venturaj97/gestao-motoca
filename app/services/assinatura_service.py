@@ -1,6 +1,6 @@
 """Serviço de integração com Stripe para assinaturas PRO."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import stripe
 from sqlalchemy.orm import Session
@@ -85,7 +85,7 @@ def processar_webhook_event(payload: bytes, sig_header: str) -> dict:
 
 
 def ativar_plano_pro(db: Session, usuario_id: int, subscription_id: str, current_period_end: int) -> None:
-    """Marca o usuario como PRO com data de expiracao."""
+    """Marca o usuario como PRO com data de expiracao, somando saldo restante de trial/periodo anterior."""
     from sqlalchemy import select
 
     usuario = db.execute(select(Usuario).where(Usuario.id == usuario_id)).scalar_one_or_none()
@@ -94,7 +94,20 @@ def ativar_plano_pro(db: Session, usuario_id: int, subscription_id: str, current
 
     usuario.plano = "PRO"
     usuario.stripe_subscription_id = subscription_id
-    usuario.plano_expira_em = datetime.fromtimestamp(current_period_end, tz=timezone.utc)
+
+    agora = datetime.now(timezone.utc)
+    nova_expiracao = datetime.fromtimestamp(current_period_end, tz=timezone.utc)
+
+    # Se o usuário já possuía período de trial ou vigência válida no futuro, soma os dias restantes!
+    if usuario.plano_expira_em:
+        exp_atual = usuario.plano_expira_em
+        if exp_atual.tzinfo is None:
+            exp_atual = exp_atual.replace(tzinfo=timezone.utc)
+        if exp_atual > agora:
+            segundos_restantes = (exp_atual - agora).total_seconds()
+            nova_expiracao = nova_expiracao + timedelta(seconds=segundos_restantes)
+
+    usuario.plano_expira_em = nova_expiracao
     db.commit()
 
 

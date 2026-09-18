@@ -1,5 +1,6 @@
 """Rotas de assinatura PRO (Stripe)."""
 
+import math
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -85,15 +86,25 @@ def rota_status_assinatura(
     """Retorna o status da assinatura do usuario."""
     em_trial = False
     dias_trial_restantes = 0
+    agora = datetime.now(timezone.utc)
 
-    if usuario.plano == "FREE" and usuario.data_criacao:
-        dt_criacao = usuario.data_criacao
-        if dt_criacao.tzinfo is None:
-            dt_criacao = dt_criacao.replace(tzinfo=timezone.utc)
-        dias = (datetime.now(timezone.utc) - dt_criacao).days
-        if dias <= 7:
-            em_trial = True
-            dias_trial_restantes = max(0, 7 - dias)
+    if usuario.plano == "FREE":
+        if usuario.plano_expira_em:
+            exp = usuario.plano_expira_em
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            if exp > agora:
+                em_trial = True
+                segundos = (exp - agora).total_seconds()
+                dias_trial_restantes = min(7, max(1, math.ceil(segundos / 86400)))
+        elif usuario.data_criacao:
+            dt_criacao = usuario.data_criacao
+            if dt_criacao.tzinfo is None:
+                dt_criacao = dt_criacao.replace(tzinfo=timezone.utc)
+            dias = (agora - dt_criacao).days
+            if dias <= 7:
+                em_trial = True
+                dias_trial_restantes = max(0, 7 - dias)
 
     return AssinaturaStatusResposta(
         plano=usuario.plano,

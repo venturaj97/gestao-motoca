@@ -221,3 +221,53 @@ async def test_checar_pix_status(client, db_session):
     assert resp2.json()["plano"] == "PRO"
 
 
+@pytest.mark.anyio
+async def test_usuario_criado_com_7_dias_trial_expira_em(client, db_session):
+    from datetime import datetime, timezone
+    from app.models.usuario import Usuario
+
+    headers = await _criar_usuario_logado(client, email="trial_expira@test.com")
+    user = db_session.query(Usuario).filter_by(email="trial_expira@test.com").first()
+
+    assert user.plano == "FREE"
+    assert user.plano_expira_em is not None
+
+    exp = user.plano_expira_em.replace(tzinfo=timezone.utc) if user.plano_expira_em.tzinfo is None else user.plano_expira_em
+    dias_restantes = (exp - datetime.now(timezone.utc)).total_seconds() / 86400
+    assert 6.9 <= dias_restantes <= 7.1
+
+    resp = await client.get("/assinaturas/status", headers=headers)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["em_trial"] is True
+    assert data["dias_trial_restantes"] == 7
+
+
+@pytest.mark.anyio
+async def test_ativar_plano_pro_acumula_saldo_trial_restante(client, db_session):
+    from datetime import datetime, timedelta, timezone
+    from app.models.usuario import Usuario
+    from app.services.assinatura_service import ativar_plano_pro
+
+    headers = await _criar_usuario_logado(client, email="trial_acumula@test.com")
+    user = db_session.query(Usuario).filter_by(email="trial_acumula@test.com").first()
+
+    # Define que ele ainda tem exatamente 5 dias restantes de trial
+    agora = datetime.now(timezone.utc)
+    user.plano_expira_em = agora + timedelta(days=5)
+    db_session.commit()
+
+    # Assina plano mensal (30 dias)
+    periodo_fim_ts = int((agora + timedelta(days=30)).timestamp())
+    ativar_plano_pro(db_session, user.id, "sub_acumula_teste", periodo_fim_ts)
+
+    db_session.refresh(user)
+    assert user.plano == "PRO"
+
+    # O novo plano deve expirar em aproximadamente 35 dias (30 dias do plano + 5 dias restantes de trial)
+    exp = user.plano_expira_em.replace(tzinfo=timezone.utc) if user.plano_expira_em.tzinfo is None else user.plano_expira_em
+    dias_totais = (exp - agora).total_seconds() / 86400
+    assert 34.8 <= dias_totais <= 35.2
+
+
+

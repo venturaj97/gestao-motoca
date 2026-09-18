@@ -453,6 +453,18 @@ async function cancelarMinhaAssinatura() {
   }
 }
 
+watch(
+  () => route.query.aba,
+  (novaAba) => {
+    if (novaAba === 'PLANO') {
+      abaAtiva.value = 'PLANO'
+    } else if (novaAba === 'SUPORTE') {
+      abaAtiva.value = 'SUPORTE'
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(async () => {
   if (route.query.aba === 'PLANO') {
     abaAtiva.value = 'PLANO'
@@ -976,8 +988,8 @@ onMounted(async () => {
           {{ avisoAssinatura }}
         </div>
 
-        <!-- Se o Usuário for PRO -->
-        <div v-if="authStore.ehPro" class="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-slate-900/90 to-slate-950 p-6 space-y-6">
+        <!-- Se o Usuário for Assinante PRO Pago (Não está em Trial) -->
+        <div v-if="authStore.ehPro && !authStore.statusAssinatura?.em_trial" class="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-slate-900/90 to-slate-950 p-6 space-y-6">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
               <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 text-2xl text-amber-300 border border-amber-400/40">
@@ -985,7 +997,7 @@ onMounted(async () => {
               </div>
               <div>
                 <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-300 border border-amber-400/40">
-                  {{ authStore.statusAssinatura?.em_trial ? 'Período de Teste Grátis (7 Dias)' : 'Plano PRO Ativo' }}
+                  Plano PRO Ativo
                 </span>
                 <h3 class="text-xl font-black text-white mt-1">Gestão Motoca PRO</h3>
               </div>
@@ -1002,14 +1014,9 @@ onMounted(async () => {
             </div>
 
             <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1">
-              <span class="text-slate-400">
-                {{ authStore.statusAssinatura?.em_trial ? 'Dias de Teste Restantes' : 'Validade / Renovação' }}
-              </span>
+              <span class="text-slate-400">Validade / Renovação</span>
               <p class="text-sm font-bold text-slate-200">
-                <template v-if="authStore.statusAssinatura?.em_trial">
-                  {{ authStore.statusAssinatura.dias_trial_restantes }} dias grátis
-                </template>
-                <template v-else-if="authStore.usuario?.plano_expira_em">
+                <template v-if="authStore.usuario?.plano_expira_em">
                   {{ new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') }}
                 </template>
                 <template v-else>
@@ -1033,7 +1040,59 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Se o Usuário for FREE -->
+        <!-- Se o Usuário estiver no Período de Teste Grátis (Trial) -->
+        <div v-else-if="authStore.statusAssinatura?.em_trial" class="space-y-6">
+          <div class="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-slate-900/90 to-slate-950 p-6 space-y-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 text-2xl text-amber-300 border border-amber-400/40">
+                  🎁
+                </div>
+                <div>
+                  <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-300 border border-amber-400/40">
+                    Período de Teste Grátis (7 Dias)
+                  </span>
+                  <h3 class="text-xl font-black text-white mt-1">Degustação PRO Liberada</h3>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1">
+                <span class="text-slate-400">Status da Degustação</span>
+                <p class="text-sm font-bold text-emerald-400 flex items-center gap-1">
+                  <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  Todas as funções liberadas
+                </p>
+              </div>
+
+              <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1">
+                <span class="text-slate-400">Dias de Teste Restantes</span>
+                <p class="text-sm font-bold text-amber-300">
+                  {{ authStore.statusAssinatura.dias_trial_restantes }} dias grátis
+                </p>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 flex items-start gap-3">
+              <span class="text-xl">💡</span>
+              <div class="text-xs text-slate-300 space-y-1">
+                <p class="font-bold text-amber-300">Gostando do app?</p>
+                <p class="text-slate-400">
+                  Você pode garantir sua assinatura agora mesmo! Seus dias restantes de teste grátis serão somados ao novo plano, sem perder nenhum dia.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Vitrine de Planos para contratação antecipada -->
+          <OverlayAssinaturaPro
+            titulo="Escolha seu Plano PRO"
+            descricao="Garanta acesso ilimitado sem interrupções. Os dias restantes do seu teste continuam garantidos!"
+          />
+        </div>
+
+        <!-- Se o Usuário for FREE (Sem trial ativo e sem assinatura) -->
         <div v-else>
           <OverlayAssinaturaPro />
         </div>

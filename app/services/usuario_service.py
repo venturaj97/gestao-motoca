@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -19,10 +20,13 @@ def criar_usuario(db: Session, dados: UsuarioCriar) -> Usuario:
     if len(senha_bytes) > 72:
         raise ValueError("senha_maior_que_72_bytes")
 
+    agora = datetime.now(timezone.utc)
     usuario = Usuario(
         nome=dados.nome,
         email=email_normalizado,
         senha=gerar_hash_senha(dados.senha),
+        plano="FREE",
+        plano_expira_em=agora + timedelta(days=7),
     )
 
     db.add(usuario)

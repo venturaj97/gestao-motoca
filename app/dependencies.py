@@ -41,14 +41,26 @@ def get_usuario_logado(
 
 def _usuario_eh_pro(usuario: Usuario) -> bool:
     """Verifica se o usuario tem acesso PRO (plano ativo ou trial de 7 dias)."""
-    if usuario.plano == "PRO":
-        if usuario.plano_expira_em is None:
-            return True
-        return usuario.plano_expira_em > datetime.now(timezone.utc)
+    agora = datetime.now(timezone.utc)
 
-    # Trial: 7 dias após o cadastro
+    # 1. Se possui plano_expira_em definido (seja PRO pago ou FREE com trial de 7 dias)
+    if usuario.plano_expira_em is not None:
+        exp = usuario.plano_expira_em
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        if exp > agora:
+            return True
+
+    # 2. Se for PRO vitalício (sem expiração definida)
+    if usuario.plano == "PRO" and usuario.plano_expira_em is None:
+        return True
+
+    # 3. Fallback: 7 dias após o cadastro (para usuários legados sem plano_expira_em)
     if usuario.data_criacao:
-        dias_desde_cadastro = (datetime.now(timezone.utc) - usuario.data_criacao.replace(tzinfo=timezone.utc if usuario.data_criacao.tzinfo is None else usuario.data_criacao.tzinfo)).days
+        dt_criacao = usuario.data_criacao
+        if dt_criacao.tzinfo is None:
+            dt_criacao = dt_criacao.replace(tzinfo=timezone.utc)
+        dias_desde_cadastro = (agora - dt_criacao).days
         if dias_desde_cadastro <= 7:
             return True
 
