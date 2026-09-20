@@ -66,6 +66,11 @@ class Settings(BaseSettings):
         validation_alias="INFINITEPAY_API_URL",
     )
     frontend_url: str = Field(default="http://localhost:5173", validation_alias="FRONTEND_URL")
+    # ── Google OAuth ──
+    google_client_id: str = Field(
+        default="",
+        validation_alias="GOOGLE_CLIENT_ID",
+    )
 
     @property
     def database_url(self) -> str:

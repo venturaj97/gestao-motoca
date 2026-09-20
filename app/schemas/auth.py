@@ -38,3 +38,8 @@ class UsuarioLogadoResposta(BaseModel):
 class ConfirmarEmailEntrada(BaseModel):
     codigo_pin: str = Field(min_length=6, max_length=6)
 
+
+class LoginGoogleEntrada(BaseModel):
+    credential: str
+
+

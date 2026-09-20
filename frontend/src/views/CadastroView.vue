@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { criarUsuario, login } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import GoogleSignInButton from '@/components/GoogleSignInButton.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -95,8 +96,24 @@ async function handleCadastro() {
           ✓ CONTA CRIADA! Redirecionando...
         </div>
 
-        <!-- Formulário -->
-        <form v-else novalidate class="space-y-6" @submit.prevent="handleCadastro">
+        <template v-else>
+          <!-- Google Sign-In Oficial -->
+          <div class="mb-6 flex flex-col items-center">
+            <GoogleSignInButton
+              button-text="signup_with"
+              @erro="(msg) => { erro = msg }"
+            />
+          </div>
+
+          <!-- Divisor Tático OU -->
+          <div class="relative flex py-2 items-center mb-6">
+            <div class="flex-grow border-t border-outline-variant/30"></div>
+            <span class="flex-shrink mx-4 text-outline font-label text-[10px] tracking-[0.2em] uppercase">OU COM E-MAIL</span>
+            <div class="flex-grow border-t border-outline-variant/30"></div>
+          </div>
+
+          <!-- Formulário -->
+          <form novalidate class="space-y-6" @submit.prevent="handleCadastro">
 
           <!-- Nome -->
           <div class="space-y-2">
@@ -201,6 +218,7 @@ async function handleCadastro() {
             </button>
           </div>
         </form>
+        </template>
 
         <!-- Link para login -->
         <div class="mt-8 flex items-center justify-between py-6 border-t border-outline-variant/20">

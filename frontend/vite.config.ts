@@ -11,6 +11,7 @@ const proxyConfig = {
 }
 
 export default defineConfig({
+  envDir: '../',
   plugins: [vue()],
   resolve: {
     alias: {

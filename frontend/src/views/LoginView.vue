@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { login } from '@/api/auth'
 import { solicitarRecuperacao, redefinirSenha } from '@/api/recuperacao'
 import InstallPwaBanner from '@/components/InstallPwaBanner.vue'
+import GoogleSignInButton from '@/components/GoogleSignInButton.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -136,11 +137,26 @@ async function handleLogin() {
         <div class="absolute top-0 left-0 w-8 h-[2px] bg-primary-container"></div>
         <div class="absolute top-0 left-0 w-[2px] h-8 bg-primary-container"></div>
 
-        <div class="mb-8 sm:mb-10">
+        <div class="mb-6 sm:mb-8">
           <h2 class="font-headline text-4xl sm:text-5xl font-bold tracking-tighter text-on-background mb-2">
             ENTRAR
           </h2>
           <div class="h-1 w-12 bg-primary-container"></div>
+        </div>
+
+        <!-- Google Sign-In Oficial -->
+        <div class="mb-6 flex flex-col items-center">
+          <GoogleSignInButton
+            button-text="continue_with"
+            @erro="(msg) => { erro = msg }"
+          />
+        </div>
+
+        <!-- Divisor Tático OU -->
+        <div class="relative flex py-2 items-center mb-6">
+          <div class="flex-grow border-t border-outline-variant/30"></div>
+          <span class="flex-shrink mx-4 text-outline font-label text-[10px] tracking-[0.2em] uppercase">OU COM E-MAIL</span>
+          <div class="flex-grow border-t border-outline-variant/30"></div>
         </div>
 
         <form novalidate class="space-y-6 sm:space-y-8" @submit.prevent="handleLogin">

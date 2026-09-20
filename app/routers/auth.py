@@ -9,6 +9,7 @@ from app.models.usuario import Usuario
 from app.schemas.auth import (
     ConfirmarEmailEntrada,
     LoginEntrada,
+    LoginGoogleEntrada,
     RefreshEntrada,
     TokenResposta,
     UsuarioLogadoResposta,
@@ -21,7 +22,10 @@ from app.services.recuperacao_senha_service import (
     redefinir_senha_com_codigo,
     solicitar_recuperacao_senha,
 )
-from app.services.usuario_service import autenticar_usuario
+from app.services.usuario_service import (
+    autenticar_usuario,
+    autenticar_ou_criar_usuario_google,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,6 +40,46 @@ def rota_login(dados: LoginEntrada, db: Session = Depends(get_db)):
     access_token = gerar_token_acesso(usuario.id, usuario.email)
     refresh_token = gerar_token_refresh(usuario.id, usuario.email)
     return TokenResposta(access_token=access_token, refresh_token=refresh_token)
+
+
+@router.post("/google", response_model=TokenResposta)
+def rota_login_google(dados: LoginGoogleEntrada, db: Session = Depends(get_db)):
+    """Autentica ou cadastra o usuário através do ID Token do Google."""
+    from google.oauth2 import id_token
+    from google.auth.transport import requests as google_requests
+    from app.core.config import settings
+
+    try:
+        id_info = id_token.verify_oauth2_token(
+            dados.credential,
+            google_requests.Request(),
+            settings.google_client_id,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=401,
+            detail=f"Token do Google inválido ou expirado: {str(e)}"
+        )
+
+    email = id_info.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="Token do Google não contém endereço de e-mail")
+
+    nome = id_info.get("name") or email.split("@")[0]
+    usuario = autenticar_ou_criar_usuario_google(db, email=email, nome=nome)
+
+    access_token = gerar_token_acesso(usuario.id, usuario.email)
+    refresh_token = gerar_token_refresh(usuario.id, usuario.email)
+    return TokenResposta(access_token=access_token, refresh_token=refresh_token)
+
+
+@router.get("/google/client-id")
+def rota_obter_google_client_id():
+    """Retorna o Google Client ID público para inicializar o SDK do Google."""
+    from app.core.config import settings
+
+    return {"client_id": settings.google_client_id}
+
 
 
 @router.post("/refresh", response_model=TokenResposta)

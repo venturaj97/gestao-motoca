@@ -50,3 +50,38 @@ def autenticar_usuario(db: Session, email: str, senha: str) -> Usuario:
         raise ValueError("credenciais_invalidas")
 
     return usuario
+
+
+def autenticar_ou_criar_usuario_google(db: Session, email: str, nome: str) -> Usuario:
+    """Busca o usuario pelo email do Google ou cria uma nova conta com email_confirmado=True."""
+    import secrets
+
+    email_normalizado = email.strip().lower()
+    usuario = db.execute(
+        select(Usuario).where(Usuario.email == email_normalizado)
+    ).scalar_one_or_none()
+
+    if usuario:
+        if not usuario.email_confirmado:
+            usuario.email_confirmado = True
+            db.commit()
+            db.refresh(usuario)
+        return usuario
+
+    agora = datetime.now(timezone.utc)
+    senha_aleatoria = secrets.token_urlsafe(24)
+    novo_usuario = Usuario(
+        nome=nome.strip() or "Piloto",
+        email=email_normalizado,
+        senha=gerar_hash_senha(senha_aleatoria),
+        email_confirmado=True,
+        plano="FREE",
+        plano_expira_em=agora + timedelta(days=7),
+    )
+    db.add(novo_usuario)
+    db.flush()
+    garantir_categorias_iniciais_usuario(db, novo_usuario.id)
+    db.commit()
+    db.refresh(novo_usuario)
+    return novo_usuario
+
