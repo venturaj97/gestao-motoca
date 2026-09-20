@@ -41,6 +41,7 @@ async function carregarClientIdSeNecessario(): Promise<string> {
 }
 
 async function handleCredentialResponse(response: any) {
+  console.log('[GoogleSignIn] Recebido callback do Google Identity Services')
   if (!response?.credential) {
     emit('erro', 'Nenhuma credencial recebida do Google.')
     return
@@ -48,13 +49,20 @@ async function handleCredentialResponse(response: any) {
 
   carregando.value = true
   try {
+    console.log('[GoogleSignIn] Enviando credencial ao backend...')
     const dados = await loginGoogle(response.credential)
+    console.log('[GoogleSignIn] Login autorizado, salvando tokens...')
     authStore.salvarToken(dados.access_token, dados.refresh_token)
     await authStore.carregarUsuario()
+    console.log('[GoogleSignIn] Usuário carregado com sucesso. Redirecionando...')
     emit('sucesso')
-    router.push({ name: 'dashboard' })
+    try {
+      await router.push({ name: 'dashboard' })
+    } catch {
+      window.location.href = '/'
+    }
   } catch (err: any) {
-    console.error('Erro no login Google:', err)
+    console.error('[GoogleSignIn] Erro no login Google:', err)
     const detalhe = err?.response?.data?.detail || 'Não foi possível autenticar com o Google. Tente novamente.'
     emit('erro', detalhe)
   } finally {
