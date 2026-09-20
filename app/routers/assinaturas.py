@@ -83,12 +83,39 @@ def rota_criar_checkout(
 
 @router.get("/status", response_model=AssinaturaStatusResposta)
 def rota_status_assinatura(
+    db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_logado),
 ):
     """Retorna o status da assinatura do usuario."""
     em_trial = False
     dias_trial_restantes = 0
     agora = datetime.now(timezone.utc)
+    cancel_at_period_end = False
+
+    sub_id = usuario.stripe_subscription_id if (usuario.stripe_subscription_id and usuario.stripe_subscription_id.startswith("sub_")) else None
+    if not sub_id and usuario.stripe_customer_id:
+        try:
+            import stripe as stripe_lib
+            subs = stripe_lib.Subscription.list(customer=usuario.stripe_customer_id, limit=1)
+            if subs and subs.data:
+                sub_id = subs.data[0].id
+                usuario.stripe_subscription_id = sub_id
+                db.commit()
+        except Exception:
+            pass
+
+    if sub_id:
+        try:
+            import stripe as stripe_lib
+            sub = stripe_lib.Subscription.retrieve(sub_id)
+            if sub.get("cancel_at_period_end"):
+                cancel_at_period_end = True
+            if sub.get("status") in ("canceled", "unpaid", "incomplete_expired"):
+                desativar_plano_pro(db, usuario.id)
+                usuario.plano = "FREE"
+                usuario.stripe_subscription_id = None
+        except Exception:
+            pass
 
     if usuario.plano == "FREE":
         if usuario.plano_expira_em:
@@ -115,6 +142,7 @@ def rota_status_assinatura(
         em_trial=em_trial,
         dias_trial_restantes=dias_trial_restantes,
         stripe_publishable_key=settings.stripe_publishable_key,
+        cancel_at_period_end=cancel_at_period_end,
     )
 
 

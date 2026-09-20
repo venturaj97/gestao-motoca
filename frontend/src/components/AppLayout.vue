@@ -36,7 +36,22 @@ const nomeMoto = computed(() => {
   return [marca, modelo].filter(Boolean).join(' ') || null
 })
 
+const isPlanoAtivo = computed(() => {
+  return route.name === 'plano' || route.path === '/plano' || (route.name === 'configuracoes' && route.query.aba === 'PLANO')
+})
+
+const isSuporteAtivo = computed(() => {
+  return route.name === 'suporte' || route.path === '/suporte' || (route.name === 'configuracoes' && route.query.aba === 'SUPORTE')
+})
+
+const isConfigAtivo = computed(() => {
+  return (route.name === 'configuracoes' || route.path === '/configuracoes') && !isPlanoAtivo.value && !isSuporteAtivo.value
+})
+
 function isActive(name: string) {
+  if (name === 'configuracoes') return isConfigAtivo.value
+  if (name === 'plano') return isPlanoAtivo.value
+  if (name === 'suporte') return isSuporteAtivo.value
   return route.name === name
 }
 
@@ -61,15 +76,11 @@ function logout() {
     <aside class="sidebar">
       <!-- Logo / Marca -->
       <div class="sidebar-brand">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center">
           <div class="sidebar-avatar">
             <span class="font-headline font-black text-sm">
               {{ primeiroNome.charAt(0) }}
             </span>
-          </div>
-          <div>
-            <p class="sidebar-title">GESTÃO</p>
-            <p class="sidebar-title sidebar-title--accent">MOTOCA</p>
           </div>
         </div>
 
@@ -78,7 +89,7 @@ function logout() {
             v-if="auth.ehPro"
             class="w-full rounded-md bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[10px] font-headline font-bold tracking-wider text-amber-300 border border-amber-500/30 uppercase whitespace-nowrap text-center flex items-center justify-center gap-1.5 cursor-pointer transition-all"
             title="Plano PRO Ativo"
-            @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
+            @click="router.push({ name: 'plano' })"
           >
             <span class="material-symbols-outlined text-[14px]">verified</span>
             <span>PLANO PRO</span>
@@ -87,7 +98,7 @@ function logout() {
             v-else
             class="w-full rounded-md bg-primary-container hover:brightness-110 px-2.5 py-1 text-[10px] font-headline font-black tracking-wider text-on-primary-fixed uppercase transition-all shadow-xs whitespace-nowrap text-center flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
             title="Assinar Gestão Motoca PRO"
-            @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
+            @click="router.push({ name: 'plano' })"
           >
             <span class="material-symbols-outlined text-[14px]">workspace_premium</span>
             <span>SEJA PRO</span>
@@ -126,23 +137,27 @@ function logout() {
       <!-- Rodapé sidebar: config + tema + logout -->
       <div class="sidebar-footer">
         <button
-          class="sidebar-footer-btn hover:text-emerald-400"
-          title="Suporte e Ajuda"
-          @click="mostrarSuporte = true"
+          class="sidebar-footer-btn hover:text-primary-container"
+          :class="{ 'sidebar-footer-btn--active': isPlanoAtivo }"
+          title="Meu Plano PRO"
+          @click="router.push({ name: 'plano' })"
         >
-          <span class="material-symbols-outlined text-xl">support_agent</span>
-          <span class="font-label text-[11px] font-bold tracking-widest uppercase">Suporte</span>
+          <span
+            class="material-symbols-outlined text-xl"
+            :style="isPlanoAtivo ? { fontVariationSettings: '\'FILL\' 1' } : {}"
+          >workspace_premium</span>
+          <span class="font-label text-[11px] font-bold tracking-widest uppercase">Plano</span>
         </button>
 
         <button
           class="sidebar-footer-btn"
-          :class="{ 'sidebar-footer-btn--active': isActive('configuracoes') }"
+          :class="{ 'sidebar-footer-btn--active': isConfigAtivo }"
           title="Configurações"
           @click="router.push({ name: 'configuracoes' })"
         >
           <span
             class="material-symbols-outlined text-xl"
-            :style="navIconStyle('configuracoes')"
+            :style="isConfigAtivo ? { fontVariationSettings: '\'FILL\' 1' } : {}"
           >settings</span>
           <span class="font-label text-[11px] font-bold tracking-widest uppercase">Config</span>
         </button>
@@ -187,9 +202,6 @@ function logout() {
               {{ primeiroNome.charAt(0) }}
             </span>
           </div>
-          <h1 class="text-primary-container font-headline font-black text-xs sm:text-sm tracking-tight uppercase truncate">
-            {{ route.name === 'dashboard' ? 'GESTÃO MOTOCA' : 'MOTOCA' }}
-          </h1>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
@@ -197,7 +209,7 @@ function logout() {
             v-if="auth.ehPro"
             class="rounded-md bg-amber-500/15 px-2 py-1 text-[9px] font-headline font-bold text-amber-300 border border-amber-500/30 uppercase whitespace-nowrap flex items-center gap-1 transition-all"
             title="Plano PRO Ativo"
-            @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
+            @click="router.push({ name: 'plano' })"
           >
             <span class="material-symbols-outlined text-[13px]">verified</span>
             <span>PRO</span>
@@ -206,27 +218,31 @@ function logout() {
             v-else
             class="rounded-md bg-primary-container hover:brightness-110 px-2.5 py-1 text-[9px] font-headline font-black text-on-primary-fixed uppercase shadow-xs whitespace-nowrap flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer"
             title="Assinar Gestão Motoca PRO"
-            @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
+            @click="router.push({ name: 'plano' })"
           >
             <span class="material-symbols-outlined text-[13px]">workspace_premium</span>
             <span>SEJA PRO</span>
           </button>
           <button
             class="topbar-icon-btn text-emerald-400 hover:text-emerald-300"
+            :class="{ 'topbar-icon-btn--active': isSuporteAtivo }"
             title="Suporte"
-            @click="mostrarSuporte = true"
+            @click="router.push({ name: 'suporte' })"
           >
-            <span class="material-symbols-outlined text-xl">support_agent</span>
+            <span
+              class="material-symbols-outlined text-xl"
+              :style="isSuporteAtivo ? { fontVariationSettings: '\'FILL\' 1' } : {}"
+            >support_agent</span>
           </button>
           <button
             class="topbar-icon-btn"
-            :class="{ 'topbar-icon-btn--active': isActive('configuracoes') }"
+            :class="{ 'topbar-icon-btn--active': isConfigAtivo }"
             title="Configurações"
             @click="router.push({ name: 'configuracoes' })"
           >
             <span
               class="material-symbols-outlined text-xl"
-              :style="navIconStyle('configuracoes')"
+              :style="isConfigAtivo ? { fontVariationSettings: '\'FILL\' 1' } : {}"
             >settings</span>
           </button>
           <button

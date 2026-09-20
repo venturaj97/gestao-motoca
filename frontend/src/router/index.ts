@@ -93,6 +93,16 @@ const router = createRouter({
       component: () => import('@/views/ConfiguracoesView.vue'),
     },
     {
+      path: '/plano',
+      name: 'plano',
+      component: () => import('@/views/ConfiguracoesView.vue'),
+    },
+    {
+      path: '/suporte',
+      name: 'suporte',
+      component: () => import('@/views/ConfiguracoesView.vue'),
+    },
+    {
       path: '/moto/cadastrar',
       name: 'cadastrar-moto',
       component: () => import('@/views/CadastrarMotoView.vue'),

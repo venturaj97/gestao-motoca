@@ -4,7 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useMotoStore } from '@/stores/moto'
 import { useAuthStore } from '@/stores/auth'
 import OverlayAssinaturaPro from '@/components/OverlayAssinaturaPro.vue'
-import { abrirPortalStripe, cancelarAssinaturaStripe, confirmarRetornoAssinatura } from '@/api/assinaturas'
+import { abrirPortalStripe, confirmarRetornoAssinatura } from '@/api/assinaturas'
 
 import { atualizarMoto } from '@/api/motos'
 import { listarCategorias, criarCategoria, atualizarCategoria, excluirCategoria } from '@/api/categorias'
@@ -33,7 +33,6 @@ const abaAtiva = ref<AbaConfig>('MOTO')
 
 
 const avisoAssinatura = ref('')
-const carregandoCancelamento = ref(false)
 
 // Estados para alteração de senha estando logado
 const senhaAtual = ref('')
@@ -455,38 +454,46 @@ async function gerenciarNoPortalStripe() {
   }
 }
 
-async function cancelarMinhaAssinatura() {
-  if (!confirm('Deseja realmente cancelar a sua assinatura PRO? Seu acesso continuará ativo até o final do período pago.')) return
-  try {
-    carregandoCancelamento.value = true
-    const res = await cancelarAssinaturaStripe()
-    avisoAssinatura.value = res.mensagem
-    await authStore.carregarStatusAssinatura()
-  } catch (e: any) {
-    avisoAssinatura.value = e?.response?.data?.detail || 'Erro ao cancelar assinatura.'
-  } finally {
-    carregandoCancelamento.value = false
+function sincronizarAbaComRota() {
+  if (route.name === 'plano' || route.path === '/plano' || route.query.aba === 'PLANO') {
+    abaAtiva.value = 'PLANO'
+  } else if (route.name === 'suporte' || route.path === '/suporte' || route.query.aba === 'SUPORTE') {
+    abaAtiva.value = 'SUPORTE'
+  } else {
+    if (abaAtiva.value === 'PLANO' || abaAtiva.value === 'SUPORTE') {
+      abaAtiva.value = 'MOTO'
+    }
+  }
+}
+
+function selecionarAba(aba: AbaConfig) {
+  abaAtiva.value = aba
+  if (aba === 'PLANO') {
+    if (route.name !== 'plano' && route.path !== '/plano') {
+      router.push({ name: 'plano' })
+    }
+  } else if (aba === 'SUPORTE') {
+    if (route.name !== 'suporte' && route.path !== '/suporte') {
+      router.push({ name: 'suporte' })
+    }
+  } else {
+    if (route.name !== 'configuracoes' && route.path !== '/configuracoes') {
+      router.push({ name: 'configuracoes' })
+    }
   }
 }
 
 watch(
-  () => route.query.aba,
-  (novaAba) => {
-    if (novaAba === 'PLANO') {
-      abaAtiva.value = 'PLANO'
-    } else if (novaAba === 'SUPORTE') {
-      abaAtiva.value = 'SUPORTE'
-    }
+  () => [route.path, route.query.aba],
+  () => {
+    sincronizarAbaComRota()
   },
   { immediate: true },
 )
 
 onMounted(async () => {
-  if (route.query.aba === 'PLANO') {
-    abaAtiva.value = 'PLANO'
-  } else if (route.query.aba === 'SUPORTE') {
-    abaAtiva.value = 'SUPORTE'
-  }
+  sincronizarAbaComRota()
+  await authStore.carregarStatusAssinatura()
   if (route.query.assinatura === 'sucesso') {
     abaAtiva.value = 'PLANO'
     try {
@@ -525,27 +532,27 @@ onMounted(async () => {
         <button
           class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
           :class="abaAtiva === 'MOTO' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
-          @click="abaAtiva = 'MOTO'"
+          @click="selecionarAba('MOTO')"
         >MOTO</button>
         <button
           class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
           :class="abaAtiva === 'CATEGORIAS' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
-          @click="abaAtiva = 'CATEGORIAS'"
+          @click="selecionarAba('CATEGORIAS')"
         >CATEGORIAS</button>
         <button
           class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
           :class="abaAtiva === 'LANCAMENTOS' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
-          @click="abaAtiva = 'LANCAMENTOS'"
+          @click="selecionarAba('LANCAMENTOS')"
         >LANÇAMENTOS</button>
         <button
           class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
           :class="abaAtiva === 'SEGURANCA' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
-          @click="abaAtiva = 'SEGURANCA'"
+          @click="selecionarAba('SEGURANCA')"
         >SENHA</button>
         <button
           class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 flex items-center justify-center gap-1 min-h-[44px] cursor-pointer transition-colors"
           :class="abaAtiva === 'PLANO' ? 'bg-primary-container text-on-primary-fixed border-primary-container font-black' : 'bg-surface-container text-primary-container border-primary-container/30 hover:bg-surface-container-high'"
-          @click="abaAtiva = 'PLANO'"
+          @click="selecionarAba('PLANO')"
         >
           <span class="material-symbols-outlined text-sm">workspace_premium</span>
           <span>PLANO</span>
@@ -553,7 +560,7 @@ onMounted(async () => {
         <button
           class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 flex items-center justify-center gap-1 cursor-pointer transition-colors"
           :class="abaAtiva === 'SUPORTE' ? 'bg-emerald-500 text-white border-emerald-400 font-bold' : 'bg-surface-container text-emerald-400 border-emerald-500/30 hover:bg-surface-container-high'"
-          @click="abaAtiva = 'SUPORTE'"
+          @click="selecionarAba('SUPORTE')"
         >
           <span class="material-symbols-outlined text-sm">support_agent</span>
           <span>SUPORTE</span>
@@ -1010,11 +1017,27 @@ onMounted(async () => {
         <div v-if="authStore.ehPro && !authStore.statusAssinatura?.em_trial" class="rounded-2xl border border-outline-variant/40 bg-surface-container-low p-6 space-y-6">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-container/15 text-primary-container border border-primary-container/30">
-                <span class="material-symbols-outlined text-2xl">workspace_premium</span>
+              <div
+                class="flex h-12 w-12 items-center justify-center rounded-2xl border"
+                :class="authStore.statusAssinatura?.cancel_at_period_end
+                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  : 'bg-primary-container/15 text-primary-container border-primary-container/30'"
+              >
+                <span class="material-symbols-outlined text-2xl">
+                  {{ authStore.statusAssinatura?.cancel_at_period_end ? 'event_busy' : 'workspace_premium' }}
+                </span>
               </div>
               <div>
-                <span class="rounded-full bg-primary-container/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary-container border border-primary-container/30">
+                <span
+                  v-if="authStore.statusAssinatura?.cancel_at_period_end"
+                  class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-400 border border-amber-500/30"
+                >
+                  Cancelamento Agendado
+                </span>
+                <span
+                  v-else
+                  class="rounded-full bg-primary-container/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary-container border border-primary-container/30"
+                >
                   Plano PRO Ativo
                 </span>
                 <h3 class="text-xl font-headline font-black text-white mt-1 uppercase tracking-tight">Gestão Motoca PRO</h3>
@@ -1022,20 +1045,44 @@ onMounted(async () => {
             </div>
           </div>
 
+          <!-- Alerta visual caso o cancelamento tenha sido solicitado -->
+          <div
+            v-if="authStore.statusAssinatura?.cancel_at_period_end"
+            class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200/90 flex items-start gap-2.5"
+          >
+            <span class="material-symbols-outlined text-amber-400 text-lg shrink-0 mt-0.5">info</span>
+            <div>
+              <strong class="text-amber-300 font-bold block mb-0.5">Assinatura cancelada no Stripe</strong>
+              Seu cancelamento foi processado e nenhuma renovação futura será cobrada. Como este ciclo mensal já foi pago, seu acesso PRO continua liberado até
+              <strong>{{ authStore.usuario?.plano_expira_em ? new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') : 'o fim do período' }}</strong>.
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
-              <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">Status do Acesso</span>
-              <p class="text-sm font-bold text-primary-container flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-primary-container animate-pulse"></span>
-                Ativo & Ilimitado
+              <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">Situação da Assinatura</span>
+              <p
+                class="text-sm font-bold flex items-center gap-1.5"
+                :class="authStore.statusAssinatura?.cancel_at_period_end ? 'text-amber-400' : 'text-primary-container'"
+              >
+                <span
+                  class="h-2 w-2 rounded-full"
+                  :class="authStore.statusAssinatura?.cancel_at_period_end ? 'bg-amber-400' : 'bg-primary-container'"
+                ></span>
+                {{ authStore.statusAssinatura?.cancel_at_period_end ? 'Cancelada (Sem renovação)' : 'Ativa (Renovação automática)' }}
               </p>
             </div>
 
             <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
-              <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">Validade / Renovação</span>
+              <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">
+                {{ authStore.statusAssinatura?.cancel_at_period_end ? 'Acesso Liberado Até' : 'Próxima Cobrança' }}
+              </span>
               <p class="text-sm font-bold text-on-surface">
                 <template v-if="authStore.usuario?.plano_expira_em">
                   {{ new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') }}
+                  <span v-if="authStore.statusAssinatura?.cancel_at_period_end" class="text-[11px] text-amber-400 font-normal ml-1">
+                    (Encerramento)
+                  </span>
                 </template>
                 <template v-else>
                   Ativo
@@ -1044,26 +1091,24 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- Ação: Gerenciar no Portal Stripe (Customer Portal) & Cancelar -->
-          <div v-if="authStore.statusAssinatura?.stripe_subscription_id" class="pt-3 flex flex-wrap items-center gap-3">
+          <!-- Ação: Gerenciar no Portal Stripe (Customer Portal) -->
+          <div v-if="authStore.statusAssinatura?.stripe_subscription_id" class="pt-2">
             <button
               type="button"
               @click="gerenciarNoPortalStripe"
               :disabled="carregandoPortal"
-              class="inline-flex items-center gap-2 rounded-xl bg-primary-container/20 px-3.5 py-2 text-xs font-bold text-primary-container hover:bg-primary-container/30 border border-primary-container/40 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
+              class="inline-flex items-center gap-2 rounded-xl bg-primary-container/20 px-4 py-2.5 text-xs font-bold text-primary-container hover:bg-primary-container/30 border border-primary-container/40 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
             >
               <span class="material-symbols-outlined text-base">manage_accounts</span>
-              <span>{{ carregandoPortal ? 'Abrindo portal...' : 'Gerenciar Assinatura no Stripe (Cartão, Planos e Faturas)' }}</span>
-            </button>
-
-            <button
-              type="button"
-              @click="cancelarMinhaAssinatura"
-              :disabled="carregandoCancelamento"
-              class="text-xs text-red-400 hover:text-red-300 underline font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <span v-if="carregandoCancelamento">Cancelando...</span>
-              <span v-else>Cancelar renovação direta</span>
+              <span>
+                {{
+                  carregandoPortal
+                    ? 'Abrindo portal...'
+                    : authStore.statusAssinatura?.cancel_at_period_end
+                    ? 'Gerenciar / Reativar Assinatura no Stripe'
+                    : 'Gerenciar Assinatura no Stripe (Cartão, Planos e Faturas)'
+                }}
+              </span>
             </button>
           </div>
         </div>

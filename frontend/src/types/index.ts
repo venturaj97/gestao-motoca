@@ -42,6 +42,7 @@ export interface AssinaturaStatusResposta {
   em_trial: boolean
   dias_trial_restantes: number
   stripe_publishable_key: string
+  cancel_at_period_end?: boolean
 }
 
 export interface PrecoPlano {

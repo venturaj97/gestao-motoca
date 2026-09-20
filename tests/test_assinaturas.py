@@ -94,7 +94,7 @@ async def test_criar_checkout_origem_dinamica_mobile(client):
 
         assert resposta.status_code == 200
         call_kwargs = mock_create_session.call_args.kwargs
-        assert "https://minha-aplicacao.trycloudflare.com/configuracoes" in call_kwargs["return_url"]
+        assert "https://minha-aplicacao.trycloudflare.com/plano" in call_kwargs["return_url"]
         assert call_kwargs["payment_method_configuration"] == "pmc_test_123"
 
 

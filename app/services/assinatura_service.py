@@ -47,7 +47,7 @@ def criar_checkout_session(db: Session, usuario: Usuario, price_id: str, origin:
         "ui_mode": "embedded" if is_recurring else "embedded_page",
         "mode": "subscription" if is_recurring else "payment",
         "line_items": [{"price": price_id, "quantity": 1}],
-        "return_url": f"{base_url}/configuracoes?assinatura=sucesso&session_id={{CHECKOUT_SESSION_ID}}",
+        "return_url": f"{base_url}/plano?assinatura=sucesso&session_id={{CHECKOUT_SESSION_ID}}",
         "allow_promotion_codes": True,
     }
 
@@ -139,7 +139,7 @@ def criar_portal_session(db: Session, usuario: Usuario, origin: str | None = Non
 
     customer_id = _obter_ou_criar_customer(db, usuario)
     base_url = (origin or settings.frontend_url).rstrip("/")
-    return_url = f"{base_url}/configuracoes?aba=PLANO"
+    return_url = f"{base_url}/plano"
 
     try:
         session = stripe.billing_portal.Session.create(
@@ -187,7 +187,7 @@ def criar_checkout_infinitepay(db: Session, usuario: Usuario, plano: str, origin
     import httpx
 
     base_url = (origin or settings.frontend_url).rstrip("/")
-    redirect_url = f"{base_url}/configuracoes?assinatura=sucesso&gateway=infinitepay"
+    redirect_url = f"{base_url}/plano?assinatura=sucesso&gateway=infinitepay"
     webhook_url = f"{base_url}/assinaturas/webhook/infinitepay"
 
     if plano == "anual":

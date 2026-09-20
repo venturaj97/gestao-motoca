@@ -22,7 +22,7 @@ function fecharNotificacao() {
 }
 
 function irParaPlanos() {
-  router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })
+  router.push({ name: 'plano' })
 }
 
 // Caso 1: Usuário em período de teste com 3 dias ou menos para terminar
