@@ -346,6 +346,49 @@ async def test_renovacao_infinitepay_adiciona_mes_calendario(client, db_session)
     assert user.plano_expira_em.hour == 12
 
 
+@pytest.mark.anyio
+async def test_confirmar_retorno_infinitepay_idempotente_evita_mes_infinito(client, db_session):
+    from datetime import datetime, timezone
+    from app.models.usuario import Usuario
+    from app.services.assinatura_service import confirmar_retorno_infinitepay
+
+    headers = await _criar_usuario_logado(client, email="idempotente_refresh@test.com")
+    user = db_session.query(Usuario).filter_by(email="idempotente_refresh@test.com").first()
+
+    data_base = datetime(2026, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
+    user.plano = "PRO"
+    user.plano_expira_em = data_base
+    db_session.commit()
+
+    order_nsu_teste = f"user_{user.id}_repete"
+    tx_nsu_teste = "tx_unica_998877"
+
+    # Primeira chamada: deve processar e adicionar 1 mês (para 01/11/2026)
+    res1 = confirmar_retorno_infinitepay(
+        db_session, user, order_nsu=order_nsu_teste, transaction_nsu=tx_nsu_teste, plano="mensal"
+    )
+    assert res1["sucesso"] is True
+    assert res1["ja_processado"] is False
+
+    db_session.refresh(user)
+    expiracao_apos_primeira = user.plano_expira_em
+    assert expiracao_apos_primeira.month == 11
+    assert expiracao_apos_primeira.day == 1
+
+    # Chamadas subsequentes (simulando 5 refreshes na página com a mesma URL de retorno):
+    for _ in range(5):
+        res_repete = confirmar_retorno_infinitepay(
+            db_session, user, order_nsu=order_nsu_teste, transaction_nsu=tx_nsu_teste, plano="mensal"
+        )
+        assert res_repete["sucesso"] is True
+        assert res_repete["ja_processado"] is True
+
+        db_session.refresh(user)
+        # A data de expiração NÃO pode ter mudado!
+        assert user.plano_expira_em == expiracao_apos_primeira
+
+
+
 
 
 

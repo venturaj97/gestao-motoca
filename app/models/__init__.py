@@ -11,6 +11,7 @@ from .meta import Meta
 from .cofre import Cofre
 from .moto_historico_km import MotoHistoricoKm
 from .recuperacao_senha import RecuperacaoSenha
+from .transacao_pagamento import TransacaoPagamento
 
 __all__ = [
     "Usuario",
@@ -26,5 +27,6 @@ __all__ = [
     "Cofre",
     "MotoHistoricoKm",
     "RecuperacaoSenha",
+    "TransacaoPagamento",
 ]
 

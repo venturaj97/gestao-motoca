@@ -36,6 +36,7 @@ from app.services.assinatura_service import (
     obter_usuario_por_customer_id,
     processar_webhook_event,
     processar_webhook_infinitepay,
+    registrar_e_ativar_transacao_se_inedita,
 )
 
 
@@ -316,9 +317,18 @@ async def rota_stripe_webhook(
                     usuario_id = None
 
             if usuario_id:
+                session_id = data_obj.get("id") or f"stripe_session_{usuario_id}"
                 price_id = metadata.get("price_id")
                 meses = 12 if price_id == settings.stripe_price_anual else 1
-                ativar_plano_pro(db, usuario_id, None, meses=meses)
+                registrar_e_ativar_transacao_se_inedita(
+                    db,
+                    usuario_id=usuario_id,
+                    tx_id=session_id,
+                    gateway="stripe",
+                    meses=meses,
+                    valor=float(data_obj.get("amount_total", 0)) / 100.0 if data_obj.get("amount_total") else None,
+                    metodo="checkout_avulso",
+                )
 
     elif event_type == "invoice.payment_succeeded":
         subscription_id = data_obj.get("subscription")

@@ -164,6 +164,59 @@ def desativar_plano_pro(db: Session, usuario_id: int) -> None:
     db.commit()
 
 
+def registrar_e_ativar_transacao_se_inedita(
+    db: Session,
+    usuario_id: int,
+    gateway: str,
+    tx_id: str,
+    order_nsu: str | None = None,
+    meses: int = 1,
+) -> bool:
+    """Verifica se a transação já foi processada antes (idempotência). Retorna True se ativou, False se já existia."""
+    from sqlalchemy import select, or_
+    from app.models.transacao_pagamento import TransacaoPagamento
+    import logging
+
+    logger = logging.getLogger("app.services.assinatura_service")
+
+    # 1. Checa se essa tx_id ou order_nsu já foi registrada
+    condicoes = [TransacaoPagamento.tx_id == tx_id]
+    if order_nsu:
+        condicoes.append(TransacaoPagamento.order_nsu == order_nsu)
+
+    stmt = select(TransacaoPagamento).where(or_(*condicoes))
+    ja_existe = db.execute(stmt).scalars().first()
+    if ja_existe:
+        logger.info(
+            f"[IDEMPOTÊNCIA] Transação {tx_id} (order={order_nsu}) já foi processada para o usuário {ja_existe.usuario_id}. "
+            "Ignorando repetição para evitar duplicação indevida de dias."
+        )
+        return False
+
+    # 2. Checa se o próprio usuário já está com este subscription_id ativo
+    u = db.execute(select(Usuario).where(Usuario.id == usuario_id)).scalar_one_or_none()
+    if u and u.stripe_subscription_id == f"{gateway}_{tx_id}":
+        logger.info(
+            f"[IDEMPOTÊNCIA] Usuário {usuario_id} já está com o subscription_id {gateway}_{tx_id} ativo. "
+            "Ignorando repetição."
+        )
+        return False
+
+    # 3. Registra a nova transação
+    transacao = TransacaoPagamento(
+        usuario_id=usuario_id,
+        gateway=gateway,
+        tx_id=tx_id,
+        order_nsu=order_nsu,
+        meses=meses,
+    )
+    db.add(transacao)
+
+    # 4. Ativa o plano somando os meses
+    ativar_plano_pro(db, usuario_id, f"{gateway}_{tx_id}", meses=meses)
+    return True
+
+
 def cancelar_assinatura_stripe(subscription_id: str) -> None:
     """Cancela uma assinatura no Stripe (ao final do periodo)."""
     stripe.Subscription.modify(
@@ -307,12 +360,20 @@ def processar_webhook_infinitepay(db: Session, payload: dict) -> dict:
 
     meses = 12 if amount >= 8900 else 1
 
-    ativar_plano_pro(db, usuario_id, f"infinitepay_{transaction_nsu}", meses=meses)
-    msg_log = f"[WEBHOOK INFINITEPAY RECEBIDO & PROCESSADO] usuario_id={usuario_id}, tx_nsu={transaction_nsu}, order_nsu={order_nsu}, amount={amount}, meses={meses}"
+    tx_id = transaction_nsu or order_nsu or "webhook_infinitepay"
+    ativou = registrar_e_ativar_transacao_se_inedita(
+        db=db,
+        usuario_id=usuario_id,
+        gateway="infinitepay",
+        tx_id=tx_id,
+        order_nsu=order_nsu,
+        meses=meses,
+    )
+    msg_log = f"[WEBHOOK INFINITEPAY PROCESSADO] usuario_id={usuario_id}, tx_nsu={tx_id}, order_nsu={order_nsu}, ativou_novo={ativou}, meses={meses}"
     logger.info(msg_log)
     print(msg_log)
 
-    return {"success": True, "message": None}
+    return {"success": True, "message": None, "ja_processado": not ativou}
 
 
 
@@ -413,13 +474,20 @@ def confirmar_retorno_infinitepay(db: Session, usuario: Usuario, order_nsu: str 
     meses = 12 if (plano == "anual" or (order_nsu and "anual" in order_nsu)) else 1
     tx_id = transaction_nsu or order_nsu or "return_infinitepay"
 
-    ativar_plano_pro(db, target_user_id, f"infinitepay_{tx_id}", meses=meses)
+    ativou = registrar_e_ativar_transacao_se_inedita(
+        db=db,
+        usuario_id=target_user_id,
+        gateway="infinitepay",
+        tx_id=tx_id,
+        order_nsu=order_nsu,
+        meses=meses,
+    )
 
-    msg_log = f"[PAGAMENTO REGISTRADO - INFINITEPAY] usuario_id={target_user_id}, tx_id={tx_id}, order_nsu={order_nsu}, meses={meses}"
+    msg_log = f"[PAGAMENTO RETORNO - INFINITEPAY] usuario_id={target_user_id}, tx_id={tx_id}, order_nsu={order_nsu}, ativou_novo={ativou}, meses={meses}"
     logger.info(msg_log)
     print(msg_log)
 
-    return {"sucesso": True, "plano": "PRO", "meses": meses, "dias": 365 if meses == 12 else 30}
+    return {"sucesso": True, "plano": "PRO", "meses": meses, "dias": 365 if meses == 12 else 30, "ja_processado": not ativou}
 
 
 

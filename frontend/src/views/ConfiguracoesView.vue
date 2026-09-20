@@ -495,26 +495,40 @@ watch(
 onMounted(async () => {
   sincronizarAbaComRota()
   await authStore.carregarStatusAssinatura()
+
   if (route.query.assinatura === 'sucesso') {
     abaAtiva.value = 'PLANO'
-    try {
-      await confirmarRetornoAssinatura({
-        order_nsu: (route.query.order_nsu as string) || undefined,
-        transaction_nsu: (route.query.transaction_nsu as string) || (route.query.slug as string) || undefined,
-      })
-    } catch (e) {
-      console.error('Erro ao confirmar retorno da assinatura:', e)
+    const orderNsu = (route.query.order_nsu as string) || undefined
+    const txNsu = (route.query.transaction_nsu as string) || (route.query.slug as string) || (route.query.transaction_id as string) || (route.query.session_id as string) || undefined
+    const txKey = `gm_tx_${orderNsu || txNsu || 'sucesso'}`
+
+    if (!sessionStorage.getItem(txKey)) {
+      sessionStorage.setItem(txKey, '1')
+      try {
+        await confirmarRetornoAssinatura({
+          order_nsu: orderNsu,
+          transaction_nsu: txNsu,
+        })
+      } catch (e) {
+        console.error('Erro ao confirmar retorno da assinatura:', e)
+      }
     }
+
     if (route.query.gateway === 'infinitepay') {
       avisoAssinatura.value = 'Pagamento via InfinitePay recebido com sucesso! Sua conta agora é Gestão Motoca PRO.'
     } else {
       avisoAssinatura.value = 'Pagamento confirmado! Sua conta agora é Gestão Motoca PRO.'
     }
-    await authStore.carregarUsuario()
-  } else if (route.query.assinatura === 'cancelado') {
 
+    // Limpa a URL imediatamente para que recarregar (F5/Refresh) não repita os parâmetros de sucesso!
+    router.replace({ name: 'plano' })
+
+    await authStore.carregarUsuario()
+    await authStore.carregarStatusAssinatura()
+  } else if (route.query.assinatura === 'cancelado') {
     abaAtiva.value = 'PLANO'
     avisoAssinatura.value = 'O pagamento não foi concluído. Se precisar de ajuda, entre em contato.'
+    router.replace({ name: 'plano' })
   }
   await Promise.all([carregarCategorias(), carregarLancamentos(1)])
 })
