@@ -196,8 +196,8 @@ async function assinar() {
     <div v-else-if="exibindoPix" class="relative z-10 space-y-5 text-center">
       <!-- MODO PIX APROVADO (CELEBRAÇÃO) -->
       <div v-if="pixAprovado" class="py-6 space-y-4 animate-fade-in">
-        <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/20 text-4xl text-emerald-400 border border-emerald-400/40 shadow-xl animate-bounce">
-          🎉
+        <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-400/40 shadow-xl">
+          <span class="material-symbols-outlined text-4xl">check_circle</span>
         </div>
         <div>
           <span class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black uppercase text-emerald-300 border border-emerald-500/30">
@@ -211,9 +211,9 @@ async function assinar() {
         <button
           type="button"
           @click="voltarParaPlanos"
-          class="w-full max-w-xs min-h-[48px] rounded-xl bg-emerald-400 px-6 py-3.5 text-sm font-black text-emerald-950 shadow-lg shadow-emerald-500/20 transition-all hover:bg-emerald-300 active:scale-95"
+          class="w-full max-w-xs min-h-[48px] rounded-xl bg-emerald-400 px-6 py-3.5 text-sm font-black text-emerald-950 shadow-lg shadow-emerald-500/20 transition-all hover:bg-emerald-300 active:scale-95 cursor-pointer"
         >
-          Aproveitar Recursos PRO 🚀
+          Aproveitar Recursos PRO
         </button>
       </div>
 
@@ -288,8 +288,8 @@ async function assinar() {
     <!-- MODO APRESENTAÇÃO / SELEÇÃO DE PLANO -->
     <div v-else class="relative z-10 flex flex-col items-center text-center">
       <!-- Badge PRO -->
-      <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-amber-300 shadow-md">
-        <span aria-hidden="true">⭐</span>
+      <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-primary-container/40 bg-primary-container/15 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-primary-container shadow-md">
+        <span class="material-symbols-outlined text-sm">workspace_premium</span>
         <span>Recurso Exclusivo Gestão Motoca PRO</span>
       </div>
 
@@ -304,19 +304,19 @@ async function assinar() {
       <!-- Benefícios PRO -->
       <div class="my-6 grid w-full max-w-md grid-cols-1 gap-3 text-left sm:grid-cols-2">
         <div class="flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-900/70 p-3.5 text-xs text-slate-200 backdrop-blur-sm shadow-sm">
-          <span class="text-base" aria-hidden="true">📊</span>
+          <span class="material-symbols-outlined text-base text-primary-container">bar_chart</span>
           <span>Relatórios de Rendimento e Custo por KM</span>
         </div>
         <div class="flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-900/70 p-3.5 text-xs text-slate-200 backdrop-blur-sm shadow-sm">
-          <span class="text-base" aria-hidden="true">🎯</span>
+          <span class="material-symbols-outlined text-base text-primary-container">flag</span>
           <span>Metas Semanais e Alertas de Progresso</span>
         </div>
         <div class="flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-900/70 p-3.5 text-xs text-slate-200 backdrop-blur-sm shadow-sm">
-          <span class="text-base" aria-hidden="true">🏦</span>
+          <span class="material-symbols-outlined text-base text-primary-container">savings</span>
           <span>Cofres para Manutenção e IPVA</span>
         </div>
         <div class="flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-900/70 p-3.5 text-xs text-slate-200 backdrop-blur-sm shadow-sm">
-          <span class="text-base" aria-hidden="true">💡</span>
+          <span class="material-symbols-outlined text-base text-primary-container">insights</span>
           <span>Recomendações Inteligentes</span>
         </div>
       </div>
@@ -328,76 +328,87 @@ async function assinar() {
           role="radio"
           :aria-checked="periodoSelecionado === 'mensal'"
           @click="periodoSelecionado = 'mensal'"
-          :class="[
-            'flex-1 min-h-[44px] rounded-lg py-2.5 px-3 text-xs font-black transition-all duration-200 flex items-center justify-center',
-            periodoSelecionado === 'mensal'
-              ? 'bg-amber-400 text-amber-950 shadow-md ring-1 ring-amber-300'
-              : 'text-slate-400 hover:text-white hover:bg-slate-900'
-          ]"
+          class="flex-1 rounded-lg py-3 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-primary-container cursor-pointer"
+          :class="periodoSelecionado === 'mensal' ? 'bg-surface-container-highest text-white shadow-sm border border-outline-variant/40' : 'text-slate-400 hover:text-slate-200'"
         >
-          Mensal (R$ 9,90/mês)
+          <div class="uppercase tracking-wider">Mensal</div>
+          <div class="mt-1 font-headline font-black text-sm text-primary-container">R$ 9,90 <span class="text-[10px] font-normal text-slate-400">/mês</span></div>
         </button>
+
         <button
           type="button"
           role="radio"
           :aria-checked="periodoSelecionado === 'anual'"
           @click="periodoSelecionado = 'anual'"
-          :class="[
-            'flex-1 min-h-[44px] rounded-lg py-2.5 px-3 text-xs font-black transition-all duration-200 relative flex items-center justify-center',
-            periodoSelecionado === 'anual'
-              ? 'bg-amber-400 text-amber-950 shadow-md ring-1 ring-amber-300'
-              : 'text-slate-400 hover:text-white hover:bg-slate-900'
-          ]"
+          class="relative flex-1 rounded-lg py-3 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-primary-container cursor-pointer"
+          :class="periodoSelecionado === 'anual' ? 'bg-surface-container-highest text-white shadow-sm border border-outline-variant/40' : 'text-slate-400 hover:text-slate-200'"
         >
-          Anual (R$ 89,90)
-          <span class="absolute -top-2.5 -right-1 rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-950 border border-emerald-950/20 shadow">
-            -24%
+          <span class="absolute -top-2.5 right-2 rounded-full bg-primary-container px-2 py-0.5 text-[9px] font-black uppercase text-on-primary-fixed tracking-wider shadow-sm">
+            25% OFF
           </span>
+          <div class="uppercase tracking-wider">Anual</div>
+          <div class="mt-1 font-headline font-black text-sm text-primary-container">R$ 89,90 <span class="text-[10px] font-normal text-slate-400">/ano</span></div>
         </button>
       </div>
 
-      <!-- Seletor de Gateway de Pagamento -->
-      <div class="mb-5 flex w-full max-w-md items-center justify-center gap-2 rounded-xl bg-slate-900/90 p-1 border border-slate-800">
-        <button
-          type="button"
-          @click="gatewaySelecionado = 'infinitepay'"
-          :class="[
-            'flex-1 py-2 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
-            gatewaySelecionado === 'infinitepay'
-              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
-              : 'text-slate-400 hover:text-slate-200'
-          ]"
-        >
-          <span>⚡Pix / Crédito</span>
-        </button>
-        <button
-          type="button"
-          @click="gatewaySelecionado = 'stripe'"
-          :class="[
-            'flex-1 py-2 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
-            gatewaySelecionado === 'stripe'
-              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
-              : 'text-slate-400 hover:text-slate-200'
-          ]"
-        >
-          <span>💳 Google Pay e Apple Pay</span>
-        </button>
+      <!-- Escolha de Gateway -->
+      <div class="mb-6 flex w-full max-w-md flex-col gap-2 text-left">
+        <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          Forma de Pagamento Preferida
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            @click="gatewaySelecionado = 'infinitepay'"
+            class="flex items-center justify-between rounded-xl border p-3 transition-all cursor-pointer"
+            :class="gatewaySelecionado === 'infinitepay'
+              ? 'border-emerald-500/80 bg-emerald-500/10 text-white'
+              : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700'"
+          >
+            <div>
+              <div class="font-bold text-xs flex items-center gap-1.5">
+                <span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
+                Pix / Cartão
+              </div>
+              <div class="text-[10px] text-slate-400">InfinitePay (Rápido)</div>
+            </div>
+            <span v-if="gatewaySelecionado === 'infinitepay'" class="material-symbols-outlined text-base text-emerald-400">check</span>
+          </button>
+
+          <button
+            type="button"
+            @click="gatewaySelecionado = 'stripe'"
+            class="flex items-center justify-between rounded-xl border p-3 transition-all cursor-pointer"
+            :class="gatewaySelecionado === 'stripe'
+              ? 'border-indigo-500/80 bg-indigo-500/10 text-white'
+              : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700'"
+          >
+            <div>
+              <div class="font-bold text-xs flex items-center gap-1.5">
+                <span class="inline-block h-2 w-2 rounded-full bg-indigo-400"></span>
+                Cartão Internacional
+              </div>
+              <div class="text-[10px] text-slate-400">Stripe Checkout</div>
+            </div>
+            <span v-if="gatewaySelecionado === 'stripe'" class="material-symbols-outlined text-base text-indigo-400">check</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Mensagem de Erro -->
-      <div v-if="erro" class="mb-4 w-full max-w-md rounded-xl border border-red-500/40 bg-red-500/15 p-3 text-xs font-medium text-red-300">
+      <!-- Erro ao Iniciar Assinatura -->
+      <div v-if="erro" class="mb-4 max-w-md rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
         {{ erro }}
       </div>
 
-      <!-- Botão de Ação -->
+      <!-- Botão de Ação CTA -->
       <button
         type="button"
         @click="assinar"
         :disabled="carregando"
-        class="w-full max-w-xs min-h-[48px] rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-black text-amber-950 shadow-lg shadow-amber-500/20 transition-all hover:bg-amber-300 active:scale-95 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-amber-300"
+        class="w-full max-w-xs min-h-[48px] rounded-xl bg-primary-container px-6 py-3.5 text-sm font-black text-on-primary-fixed shadow-lg shadow-primary-container/20 transition-all hover:brightness-110 active:scale-95 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary-container cursor-pointer"
       >
         <span v-if="carregando" class="flex items-center justify-center gap-2">
-          <svg class="h-4 w-4 animate-spin text-amber-950" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+          <svg class="h-4 w-4 animate-spin text-on-primary-fixed" fill="none" viewBox="0 0 24 24" aria-hidden="true">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
@@ -405,10 +416,10 @@ async function assinar() {
         </span>
         <span v-else class="flex items-center justify-center gap-2">
           <span v-if="gatewaySelecionado === 'infinitepay'">
-            Pagar {{ periodoSelecionado === 'anual' ? 'R$ 89,90' : 'R$ 9,90' }} via InfinitePay 🚀
+            Pagar {{ periodoSelecionado === 'anual' ? 'R$ 89,90' : 'R$ 9,90' }} via InfinitePay
           </span>
-          <span v-else-if="periodoSelecionado === 'anual'">Assinar Plano Anual 🚀</span>
-          <span v-else>Quero Ser PRO Agora 🚀</span>
+          <span v-else-if="periodoSelecionado === 'anual'">Assinar Plano Anual</span>
+          <span v-else>Quero Ser PRO Agora</span>
         </span>
       </button>
 

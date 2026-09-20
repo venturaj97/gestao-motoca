@@ -185,7 +185,7 @@ onMounted(carregar)
 
         <!-- Valor por litro calculado -->
         <div v-if="valorPorLitro"
-          class="flex items-center gap-2 px-4 py-2 bg-primary-container/10 border-l-2 border-primary-container">
+          class="flex items-center gap-2.5 px-4 py-2.5 bg-primary-container/10 border border-primary-container/30 rounded-xl">
           <span class="material-symbols-outlined text-primary-container text-sm">local_gas_station</span>
           <span class="font-label text-xs font-bold text-primary-container tracking-wider">{{ valorPorLitro }}</span>
         </div>

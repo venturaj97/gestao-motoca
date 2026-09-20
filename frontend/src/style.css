@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block');
 
 @tailwind base;
@@ -61,56 +61,56 @@
   }
 
   .dark {
-    --color-primary: 243 255 202;
-    --color-primary-container: 202 253 0;
-    --color-primary-fixed: 202 253 0;
-    --color-primary-fixed-dim: 190 238 0;
-    --color-primary-dim: 190 238 0;
-    --color-on-primary: 81 103 0;
-    --color-on-primary-container: 74 94 0;
-    --color-on-primary-fixed: 58 74 0;
-    --color-on-primary-fixed-variant: 82 105 0;
-    --color-secondary: 255 110 133;
-    --color-secondary-dim: 227 23 84;
+    --color-primary: 212 255 0;
+    --color-primary-container: 212 255 0;
+    --color-primary-fixed: 212 255 0;
+    --color-primary-fixed-dim: 181 219 0;
+    --color-primary-dim: 181 219 0;
+    --color-on-primary: 10 10 12;
+    --color-on-primary-container: 10 10 12;
+    --color-on-primary-fixed: 10 10 12;
+    --color-on-primary-fixed-variant: 18 24 0;
+    --color-secondary: 255 59 48;
+    --color-secondary-dim: 214 40 40;
     --color-secondary-container: 189 0 66;
     --color-secondary-fixed: 255 194 200;
     --color-secondary-fixed-dim: 255 174 183;
-    --color-on-secondary: 72 0 20;
+    --color-on-secondary: 255 255 255;
     --color-on-secondary-container: 255 246 245;
     --color-on-secondary-fixed: 110 0 35;
     --color-on-secondary-fixed-variant: 163 0 56;
-    --color-tertiary: 251 248 252;
-    --color-tertiary-dim: 237 234 238;
-    --color-tertiary-container: 237 234 238;
-    --color-tertiary-fixed: 254 251 255;
-    --color-tertiary-fixed-dim: 240 237 241;
-    --color-on-tertiary: 95 94 98;
-    --color-on-tertiary-container: 87 86 90;
-    --color-on-tertiary-fixed: 79 78 81;
-    --color-on-tertiary-fixed-variant: 108 107 110;
-    --color-background: 14 14 16;
-    --color-surface: 14 14 16;
-    --color-surface-dim: 14 14 16;
-    --color-surface-bright: 44 44 47;
-    --color-surface-variant: 38 37 40;
-    --color-surface-container-lowest: 0 0 0;
-    --color-surface-container-low: 19 19 21;
-    --color-surface-container: 25 25 28;
-    --color-surface-container-high: 31 31 34;
-    --color-surface-container-highest: 38 37 40;
-    --color-surface-tint: 243 255 202;
-    --color-on-background: 249 245 248;
-    --color-on-surface: 249 245 248;
-    --color-on-surface-variant: 173 170 173;
-    --color-inverse-surface: 252 248 251;
-    --color-inverse-on-surface: 86 84 87;
+    --color-tertiary: 245 158 11;
+    --color-tertiary-dim: 217 119 6;
+    --color-tertiary-container: 217 119 6;
+    --color-tertiary-fixed: 245 158 11;
+    --color-tertiary-fixed-dim: 217 119 6;
+    --color-on-tertiary: 10 10 12;
+    --color-on-tertiary-container: 10 10 12;
+    --color-on-tertiary-fixed: 10 10 12;
+    --color-on-tertiary-fixed-variant: 45 28 0;
+    --color-background: 10 10 12;
+    --color-surface: 18 18 21;
+    --color-surface-dim: 18 18 21;
+    --color-surface-bright: 44 44 50;
+    --color-surface-variant: 32 32 38;
+    --color-surface-container-lowest: 10 10 12;
+    --color-surface-container-low: 18 18 21;
+    --color-surface-container: 26 26 31;
+    --color-surface-container-high: 36 36 42;
+    --color-surface-container-highest: 46 46 54;
+    --color-surface-tint: 212 255 0;
+    --color-on-background: 248 248 250;
+    --color-on-surface: 248 248 250;
+    --color-on-surface-variant: 158 158 168;
+    --color-inverse-surface: 248 248 250;
+    --color-inverse-on-surface: 26 26 31;
     --color-inverse-primary: 81 103 0;
-    --color-outline: 118 117 119;
-    --color-outline-variant: 72 71 74;
-    --color-error: 255 115 81;
-    --color-error-dim: 213 61 24;
+    --color-outline: 60 60 70;
+    --color-outline-variant: 40 40 48;
+    --color-error: 255 59 48;
+    --color-error-dim: 214 40 40;
     --color-error-container: 185 41 2;
-    --color-on-error: 69 9 0;
+    --color-on-error: 255 255 255;
     --color-on-error-container: 255 210 200;
   }
 
@@ -173,10 +173,6 @@
     overflow: hidden;
   }
 
-  .app-shell header {
-    padding-right: max(4.75rem, env(safe-area-inset-right));
-  }
-
   /* Background tático limpo */
   .tactical-grid {
     background-color: rgb(var(--color-background));
@@ -223,7 +219,7 @@
   .btn-secondary {
     @apply w-full bg-surface-container text-on-surface font-headline font-bold
            tracking-widest uppercase flex items-center justify-center gap-3
-           border-l-2 border-outline-variant transition-all active:scale-[0.98]
+           border border-outline-variant/60 rounded-md transition-all active:scale-[0.98]
            hover:bg-surface-bright;
   }
 

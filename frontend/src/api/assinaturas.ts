@@ -23,6 +23,11 @@ export async function cancelarAssinaturaStripe(): Promise<{ mensagem: string }> 
   return res.data
 }
 
+export async function abrirPortalStripe(): Promise<{ portal_url: string }> {
+  const res = await api.post<{ portal_url: string }>('/assinaturas/portal')
+  return res.data
+}
+
 export async function criarCheckoutInfinitePay(plano: string = 'pix_avulso'): Promise<{ checkout_url: string; order_nsu?: string }> {
   const res = await api.post<{ checkout_url: string; order_nsu?: string }>('/assinaturas/checkout/infinitepay', {
     plano,

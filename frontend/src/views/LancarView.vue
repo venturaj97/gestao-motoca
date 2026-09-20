@@ -646,7 +646,7 @@ onMounted(carregar)
                 <div
                   v-for="cat in categoriasSelecionadasDetalhes"
                   :key="cat.id"
-                  class="bg-surface-container-low p-3 border-l-2 border-primary-container"
+                  class="bg-surface-container-low p-3 rounded-xl border border-outline-variant/40 hover:border-primary-container/40 transition-colors"
                 >
                   <div class="flex items-center justify-between gap-3">
                     <p class="font-label text-[10px] font-bold tracking-wider uppercase text-on-surface truncate">
@@ -813,8 +813,9 @@ onMounted(carregar)
           </button>
         </div>
 
-        <div v-if="erroNovaCategoria" class="bg-error-container text-on-error-container text-xs px-3 py-2 border-l-2 border-error">
-          {{ erroNovaCategoria }}
+        <div v-if="erroNovaCategoria" class="bg-error-container text-on-error-container text-xs p-3 rounded-xl border border-error/40 flex items-center gap-2">
+          <span class="material-symbols-outlined text-sm">error</span>
+          <span>{{ erroNovaCategoria }}</span>
         </div>
 
         <div class="space-y-3">

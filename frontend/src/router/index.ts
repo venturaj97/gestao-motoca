@@ -4,6 +4,15 @@ import { useMotoStore } from '@/stores/moto'
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
+    if (to.hash) {
+      return { el: to.hash, behavior: 'smooth' }
+    }
+    return { top: 0, left: 0 }
+  },
   routes: [
     // === Rotas públicas ===
     {
@@ -144,6 +153,16 @@ router.beforeEach(async (to) => {
   // 5. Com moto: bloqueia o acesso à tela de vínculo
   if (motoStore.temMoto && to.meta.semMoto) {
     return { name: 'dashboard' }
+  }
+})
+
+router.afterEach(() => {
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  if (document.documentElement) {
+    document.documentElement.scrollTop = 0
+  }
+  if (document.body) {
+    document.body.scrollTop = 0
   }
 })
 

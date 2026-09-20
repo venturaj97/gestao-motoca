@@ -20,6 +20,7 @@ from app.schemas.assinatura import (
     CriarCheckoutInfinitepayEntrada,
     CriarPixDiretoEntrada,
     PixDiretoResposta,
+    PortalClienteResposta,
 )
 from app.services.assinatura_service import (
     ativar_plano_pro,
@@ -28,6 +29,7 @@ from app.services.assinatura_service import (
     confirmar_retorno_infinitepay,
     criar_checkout_infinitepay,
     criar_checkout_session,
+    criar_portal_session,
     desativar_plano_pro,
     gerar_pix_direto,
     obter_usuario_id_de_subscription,
@@ -126,6 +128,24 @@ def rota_cancelar_assinatura(
 
     cancelar_assinatura_stripe(usuario.stripe_subscription_id)
     return {"mensagem": "Assinatura sera cancelada ao final do periodo atual."}
+
+
+@router.post("/portal", response_model=PortalClienteResposta)
+def rota_criar_portal_cliente(
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_usuario_logado),
+):
+    """Cria uma sessão do Stripe Customer Portal para o usuário gerenciar ou cancelar sua assinatura."""
+    origin_header = request.headers.get("origin") or request.headers.get("referer")
+    request_origin = None
+    if origin_header:
+        from urllib.parse import urlparse
+        parsed = urlparse(origin_header)
+        request_origin = f"{parsed.scheme}://{parsed.netloc}"
+
+    res = criar_portal_session(db, usuario, origin=request_origin)
+    return PortalClienteResposta(portal_url=res["portal_url"])
 
 
 @router.post("/checkout/infinitepay", response_model=CheckoutInfinitepayResposta)
@@ -260,6 +280,25 @@ async def rota_stripe_webhook(
 
         if usuario_id:
             desativar_plano_pro(db, usuario_id)
+
+    elif event_type == "customer.subscription.updated":
+        subscription_id = data_obj.get("id")
+        usuario_id = obter_usuario_id_de_subscription(data_obj)
+
+        if not usuario_id:
+            customer_id = data_obj.get("customer")
+            u = obter_usuario_por_customer_id(db, customer_id)
+            if u:
+                usuario_id = u.id
+
+        if usuario_id:
+            status = data_obj.get("status")
+            if status in ("canceled", "unpaid", "incomplete_expired"):
+                desativar_plano_pro(db, usuario_id)
+            elif status == "active":
+                period_end = data_obj.get("current_period_end")
+                if period_end:
+                    ativar_plano_pro(db, usuario_id, subscription_id, period_end)
 
     return {"status": "ok"}
 

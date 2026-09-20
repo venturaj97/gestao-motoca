@@ -270,4 +270,23 @@ async def test_ativar_plano_pro_acumula_saldo_trial_restante(client, db_session)
     assert 34.8 <= dias_totais <= 35.2
 
 
+@pytest.mark.anyio
+async def test_criar_portal_cliente_com_sucesso(client, db_session):
+    headers = await _criar_usuario_logado(client, email="portal_user@test.com")
+
+    mock_portal = MagicMock()
+    mock_portal.url = "https://billing.stripe.com/p/session/test_session_123"
+
+    mock_customer = MagicMock()
+    mock_customer.id = "cus_portal_test"
+
+    with patch("stripe.Customer.create", return_value=mock_customer), \
+         patch("stripe.billing_portal.Session.create", return_value=mock_portal):
+        resp = await client.post("/assinaturas/portal", headers=headers)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["portal_url"] == "https://billing.stripe.com/p/session/test_session_123"
+
+
+
 

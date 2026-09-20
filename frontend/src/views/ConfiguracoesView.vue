@@ -4,7 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useMotoStore } from '@/stores/moto'
 import { useAuthStore } from '@/stores/auth'
 import OverlayAssinaturaPro from '@/components/OverlayAssinaturaPro.vue'
-import { cancelarAssinaturaStripe, confirmarRetornoAssinatura } from '@/api/assinaturas'
+import { abrirPortalStripe, cancelarAssinaturaStripe, confirmarRetornoAssinatura } from '@/api/assinaturas'
 
 import { atualizarMoto } from '@/api/motos'
 import { listarCategorias, criarCategoria, atualizarCategoria, excluirCategoria } from '@/api/categorias'
@@ -439,6 +439,22 @@ function tipoClasseBadge(tipo: TipoLancamento): string {
     : 'bg-secondary/10 text-secondary border-secondary/40'
 }
 
+const carregandoPortal = ref(false)
+
+async function gerenciarNoPortalStripe() {
+  try {
+    carregandoPortal.value = true
+    const res = await abrirPortalStripe()
+    if (res.portal_url) {
+      window.location.href = res.portal_url
+    }
+  } catch (e: any) {
+    avisoAssinatura.value = e?.response?.data?.detail || 'Erro ao abrir portal do Stripe.'
+  } finally {
+    carregandoPortal.value = false
+  }
+}
+
 async function cancelarMinhaAssinatura() {
   if (!confirm('Deseja realmente cancelar a sua assinatura PRO? Seu acesso continuará ativo até o final do período pago.')) return
   try {
@@ -482,9 +498,9 @@ onMounted(async () => {
       console.error('Erro ao confirmar retorno da assinatura:', e)
     }
     if (route.query.gateway === 'infinitepay') {
-      avisoAssinatura.value = '🎉 Pagamento via InfinitePay recebido com sucesso! Sua conta agora é Gestão Motoca PRO.'
+      avisoAssinatura.value = 'Pagamento via InfinitePay recebido com sucesso! Sua conta agora é Gestão Motoca PRO.'
     } else {
-      avisoAssinatura.value = '🎉 Pagamento confirmado! Sua conta agora é Gestão Motoca PRO.'
+      avisoAssinatura.value = 'Pagamento confirmado! Sua conta agora é Gestão Motoca PRO.'
     }
     await authStore.carregarUsuario()
   } else if (route.query.assinatura === 'cancelado') {
@@ -505,38 +521,38 @@ onMounted(async () => {
         <h2 class="font-headline font-extrabold text-3xl uppercase tracking-tight">CONFIGURAÇÕES</h2>
       </div>
 
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1 font-mono">
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 font-mono">
         <button
-          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border truncate px-1"
-          :class="abaAtiva === 'MOTO' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant'"
+          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
+          :class="abaAtiva === 'MOTO' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
           @click="abaAtiva = 'MOTO'"
         >MOTO</button>
         <button
-          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border truncate px-1"
-          :class="abaAtiva === 'CATEGORIAS' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant'"
+          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
+          :class="abaAtiva === 'CATEGORIAS' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
           @click="abaAtiva = 'CATEGORIAS'"
         >CATEGORIAS</button>
         <button
-          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border truncate px-1"
-          :class="abaAtiva === 'LANCAMENTOS' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant'"
+          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
+          :class="abaAtiva === 'LANCAMENTOS' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
           @click="abaAtiva = 'LANCAMENTOS'"
         >LANÇAMENTOS</button>
         <button
-          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border truncate px-1"
-          :class="abaAtiva === 'SEGURANCA' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant'"
+          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 cursor-pointer transition-colors"
+          :class="abaAtiva === 'SEGURANCA' ? 'bg-primary-container text-on-primary-fixed border-primary-container' : 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high'"
           @click="abaAtiva = 'SEGURANCA'"
         >SENHA</button>
         <button
-          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border truncate px-1 flex items-center justify-center gap-0.5 min-h-[44px]"
-          :class="abaAtiva === 'PLANO' ? 'bg-amber-400 text-amber-950 border-amber-300 font-black' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'"
+          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 flex items-center justify-center gap-1 min-h-[44px] cursor-pointer transition-colors"
+          :class="abaAtiva === 'PLANO' ? 'bg-primary-container text-on-primary-fixed border-primary-container font-black' : 'bg-surface-container text-primary-container border-primary-container/30 hover:bg-surface-container-high'"
           @click="abaAtiva = 'PLANO'"
         >
-          <span aria-hidden="true">⭐</span>
+          <span class="material-symbols-outlined text-sm">workspace_premium</span>
           <span>PLANO</span>
         </button>
         <button
-          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border truncate px-1 flex items-center justify-center gap-1"
-          :class="abaAtiva === 'SUPORTE' ? 'bg-emerald-500 text-white border-emerald-400 font-bold' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'"
+          class="h-10 font-label text-[9px] font-bold tracking-widest uppercase border rounded-lg truncate px-1 flex items-center justify-center gap-1 cursor-pointer transition-colors"
+          :class="abaAtiva === 'SUPORTE' ? 'bg-emerald-500 text-white border-emerald-400 font-bold' : 'bg-surface-container text-emerald-400 border-emerald-500/30 hover:bg-surface-container-high'"
           @click="abaAtiva = 'SUPORTE'"
         >
           <span class="material-symbols-outlined text-sm">support_agent</span>
@@ -698,22 +714,22 @@ onMounted(async () => {
         <div v-if="carregandoCategorias" class="h-20 bg-surface-container-low animate-pulse"></div>
         <div v-else class="space-y-2">
           <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">Ganhos</p>
-          <div v-for="cat in categoriasGanhos" :key="cat.id" class="bg-surface-container p-2 border-l-2 border-primary-container">
+          <div v-for="cat in categoriasGanhos" :key="cat.id" class="bg-surface-container p-3 rounded-xl border border-outline-variant/40 hover:border-primary-container/40 transition-colors">
             <div v-if="editCategoriaId !== cat.id" class="flex items-center justify-between gap-2">
               <div class="space-y-1">
-                <p class="font-label text-xs">{{ cat.nome }}</p>
-                <span class="inline-flex items-center h-5 px-1.5 border text-[9px] uppercase font-label tracking-wider" :class="tipoClasseBadge('GANHO')">GANHO</span>
+                <p class="font-label text-xs font-bold">{{ cat.nome }}</p>
+                <span class="inline-flex items-center h-5 px-2 rounded-md border text-[9px] uppercase font-label tracking-wider" :class="tipoClasseBadge('GANHO')">GANHO</span>
               </div>
               <div class="flex gap-1">
                 <button
-                  class="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-primary-container border border-outline-variant"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary-container border border-outline-variant cursor-pointer"
                   title="Editar"
                   @click="iniciarEdicaoCategoria(cat)"
                 >
                   <span class="material-symbols-outlined text-base">edit</span>
                 </button>
                 <button
-                  class="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-secondary border border-outline-variant"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-secondary border border-outline-variant cursor-pointer"
                   title="Excluir"
                   @click="removerCategoria(cat.id)"
                 >
@@ -724,32 +740,32 @@ onMounted(async () => {
             <div v-else class="space-y-2">
               <input v-model="editCategoriaNome" type="text" class="tactical-input px-3.5 py-2 text-sm" />
               <div class="grid grid-cols-2 gap-2">
-                <button class="h-9 border border-outline-variant text-xs" @click="cancelarEdicaoCategoria">Cancelar</button>
-                <button class="h-9 bg-primary-container text-on-primary-fixed text-xs" @click="salvarCategoria">Salvar</button>
+                <button class="h-9 rounded-lg border border-outline-variant text-xs cursor-pointer" @click="cancelarEdicaoCategoria">Cancelar</button>
+                <button class="h-9 rounded-lg bg-primary-container text-on-primary-fixed text-xs font-bold cursor-pointer" @click="salvarCategoria">Salvar</button>
               </div>
             </div>
           </div>
 
           <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mt-3">Despesas</p>
-          <div v-for="cat in categoriasDespesas" :key="cat.id" class="bg-surface-container p-2 border-l-2 border-secondary">
+          <div v-for="cat in categoriasDespesas" :key="cat.id" class="bg-surface-container p-3 rounded-xl border border-outline-variant/40 hover:border-secondary/40 transition-colors">
             <div v-if="editCategoriaId !== cat.id" class="flex items-center justify-between gap-2">
               <div>
-                <p class="font-label text-xs">{{ cat.nome }}</p>
+                <p class="font-label text-xs font-bold">{{ cat.nome }}</p>
                 <div class="flex items-center gap-1.5 mt-1">
-                  <span class="inline-flex items-center h-5 px-1.5 border text-[9px] uppercase font-label tracking-wider" :class="tipoClasseBadge('DESPESA')">DESPESA</span>
+                  <span class="inline-flex items-center h-5 px-2 rounded-md border text-[9px] uppercase font-label tracking-wider" :class="tipoClasseBadge('DESPESA')">DESPESA</span>
                   <p class="font-label text-[9px] text-on-surface-variant">{{ cat.grupo_despesa }}</p>
                 </div>
               </div>
               <div class="flex gap-1">
                 <button
-                  class="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-primary-container border border-outline-variant"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary-container border border-outline-variant cursor-pointer"
                   title="Editar"
                   @click="iniciarEdicaoCategoria(cat)"
                 >
                   <span class="material-symbols-outlined text-base">edit</span>
                 </button>
                 <button
-                  class="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-secondary border border-outline-variant"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-secondary border border-outline-variant cursor-pointer"
                   title="Excluir"
                   @click="removerCategoria(cat.id)"
                 >
@@ -817,16 +833,16 @@ onMounted(async () => {
           <li
             v-for="l in lancamentos"
             :key="l.id"
-            class="bg-surface-container p-2 border-l-2"
-            :class="l.tipo === 'GANHO' ? 'border-primary-container' : 'border-secondary'"
+            class="bg-surface-container p-3 rounded-xl border border-outline-variant/40"
+            :class="l.tipo === 'GANHO' ? 'hover:border-primary-container/40' : 'hover:border-secondary/40'"
           >
             <div v-if="editLancId !== l.id" class="flex items-start justify-between gap-2">
               <div>
                 <p class="font-label text-[9px] text-on-surface-variant uppercase">{{ formatarIsoParaBr(l.data_lancamento) }} · {{ l.tipo }}</p>
-                <p class="font-label text-xs">{{ l.categoria_nome || 'Sem categoria' }}</p>
+                <p class="font-label text-xs font-bold">{{ l.categoria_nome || 'Sem categoria' }}</p>
                 <p v-if="l.descricao" class="font-label text-[10px] text-on-surface-variant">{{ l.descricao }}</p>
                 <span
-                  class="inline-flex items-center mt-1 h-5 px-1.5 border text-[9px] uppercase font-label tracking-wider"
+                  class="inline-flex items-center mt-1 h-5 px-2 rounded-md border text-[9px] uppercase font-label tracking-wider"
                   :class="tipoClasseBadge(l.tipo)"
                 >
                   {{ l.tipo }}
@@ -965,8 +981,9 @@ onMounted(async () => {
             <div v-if="erroSenha" class="bg-error-container text-on-error-container text-xs p-3 font-label">
               {{ erroSenha }}
             </div>
-            <div v-if="sucessoSenha" class="bg-primary-container/20 text-primary-fixed border-l-2 border-primary-fixed text-xs p-3 font-label">
-              {{ sucessoSenha }}
+            <div v-if="sucessoSenha" class="bg-primary-container/15 text-primary-container border border-primary-container/40 rounded-xl text-xs p-3.5 font-label flex items-center gap-2">
+              <span class="material-symbols-outlined text-sm">check_circle</span>
+              <span>{{ sucessoSenha }}</span>
             </div>
 
             <button
@@ -984,38 +1001,39 @@ onMounted(async () => {
       <!-- ── ABA PLANO & ASSINATURA ── -->
       <section v-if="abaAtiva === 'PLANO'" class="space-y-4">
         <!-- Aviso / Notificação de Retorno de Checkout -->
-        <div v-if="avisoAssinatura" class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-semibold text-amber-300">
-          {{ avisoAssinatura }}
+        <div v-if="avisoAssinatura" class="rounded-xl border border-primary-container/40 bg-primary-container/10 p-4 text-xs font-semibold text-primary-container flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">info</span>
+          <span>{{ avisoAssinatura }}</span>
         </div>
 
         <!-- Se o Usuário for Assinante PRO Pago (Não está em Trial) -->
-        <div v-if="authStore.ehPro && !authStore.statusAssinatura?.em_trial" class="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-slate-900/90 to-slate-950 p-6 space-y-6">
+        <div v-if="authStore.ehPro && !authStore.statusAssinatura?.em_trial" class="rounded-2xl border border-outline-variant/40 bg-surface-container-low p-6 space-y-6">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 text-2xl text-amber-300 border border-amber-400/40">
-                ⭐
+              <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-container/15 text-primary-container border border-primary-container/30">
+                <span class="material-symbols-outlined text-2xl">workspace_premium</span>
               </div>
               <div>
-                <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-300 border border-amber-400/40">
+                <span class="rounded-full bg-primary-container/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary-container border border-primary-container/30">
                   Plano PRO Ativo
                 </span>
-                <h3 class="text-xl font-black text-white mt-1">Gestão Motoca PRO</h3>
+                <h3 class="text-xl font-headline font-black text-white mt-1 uppercase tracking-tight">Gestão Motoca PRO</h3>
               </div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1">
-              <span class="text-slate-400">Status do Acesso</span>
-              <p class="text-sm font-bold text-emerald-400 flex items-center gap-1">
-                <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
+              <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">Status do Acesso</span>
+              <p class="text-sm font-bold text-primary-container flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-primary-container animate-pulse"></span>
                 Ativo & Ilimitado
               </p>
             </div>
 
-            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1">
-              <span class="text-slate-400">Validade / Renovação</span>
-              <p class="text-sm font-bold text-slate-200">
+            <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
+              <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">Validade / Renovação</span>
+              <p class="text-sm font-bold text-on-surface">
                 <template v-if="authStore.usuario?.plano_expira_em">
                   {{ new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') }}
                 </template>
@@ -1026,59 +1044,69 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- Ação: Cancelar Assinatura (somente se tiver assinatura Stripe) -->
-          <div v-if="authStore.statusAssinatura?.stripe_subscription_id" class="pt-2">
+          <!-- Ação: Gerenciar no Portal Stripe (Customer Portal) & Cancelar -->
+          <div v-if="authStore.statusAssinatura?.stripe_subscription_id" class="pt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              @click="gerenciarNoPortalStripe"
+              :disabled="carregandoPortal"
+              class="inline-flex items-center gap-2 rounded-xl bg-primary-container/20 px-3.5 py-2 text-xs font-bold text-primary-container hover:bg-primary-container/30 border border-primary-container/40 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
+            >
+              <span class="material-symbols-outlined text-base">manage_accounts</span>
+              <span>{{ carregandoPortal ? 'Abrindo portal...' : 'Gerenciar Assinatura no Stripe (Cartão, Planos e Faturas)' }}</span>
+            </button>
+
             <button
               type="button"
               @click="cancelarMinhaAssinatura"
               :disabled="carregandoCancelamento"
-              class="text-xs text-red-400 hover:text-red-300 underline font-semibold transition-colors disabled:opacity-50"
+              class="text-xs text-red-400 hover:text-red-300 underline font-semibold transition-colors disabled:opacity-50 cursor-pointer"
             >
               <span v-if="carregandoCancelamento">Cancelando...</span>
-              <span v-else>Cancelar renovação da assinatura</span>
+              <span v-else>Cancelar renovação direta</span>
             </button>
           </div>
         </div>
 
         <!-- Se o Usuário estiver no Período de Teste Grátis (Trial) -->
         <div v-else-if="authStore.statusAssinatura?.em_trial" class="space-y-6">
-          <div class="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-slate-900/90 to-slate-950 p-6 space-y-5">
+          <div class="rounded-2xl border border-outline-variant/40 bg-surface-container-low p-6 space-y-5">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3">
-                <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 text-2xl text-amber-300 border border-amber-400/40">
-                  🎁
+                <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-container/15 text-primary-container border border-primary-container/30">
+                  <span class="material-symbols-outlined text-2xl">card_giftcard</span>
                 </div>
                 <div>
-                  <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-300 border border-amber-400/40">
+                  <span class="rounded-full bg-primary-container/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary-container border border-primary-container/30">
                     Período de Teste Grátis (7 Dias)
                   </span>
-                  <h3 class="text-xl font-black text-white mt-1">Degustação PRO Liberada</h3>
+                  <h3 class="text-xl font-headline font-black text-white mt-1 uppercase tracking-tight">Degustação PRO Liberada</h3>
                 </div>
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1">
-                <span class="text-slate-400">Status da Degustação</span>
-                <p class="text-sm font-bold text-emerald-400 flex items-center gap-1">
-                  <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
+                <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">Status da Degustação</span>
+                <p class="text-sm font-bold text-primary-container flex items-center gap-1.5">
+                  <span class="h-2 w-2 rounded-full bg-primary-container animate-pulse"></span>
                   Todas as funções liberadas
                 </p>
               </div>
 
-              <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1">
-                <span class="text-slate-400">Dias de Teste Restantes</span>
-                <p class="text-sm font-bold text-amber-300">
+              <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
+                <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">Dias de Teste Restantes</span>
+                <p class="text-sm font-bold text-primary-container">
                   {{ authStore.statusAssinatura.dias_trial_restantes }} dias grátis
                 </p>
               </div>
             </div>
 
-            <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 flex items-start gap-3">
-              <span class="text-xl">💡</span>
-              <div class="text-xs text-slate-300 space-y-1">
-                <p class="font-bold text-amber-300">Gostando do app?</p>
-                <p class="text-slate-400">
+            <div class="rounded-xl border border-primary-container/25 bg-primary-container/5 p-4 flex items-start gap-3">
+              <span class="material-symbols-outlined text-xl text-primary-container shrink-0 mt-0.5">lightbulb</span>
+              <div class="text-xs text-on-surface space-y-1">
+                <p class="font-bold text-primary-container">Gostando do app?</p>
+                <p class="text-on-surface-variant">
                   Você pode garantir sua assinatura agora mesmo! Seus dias restantes de teste grátis serão somados ao novo plano, sem perder nenhum dia.
                 </p>
               </div>

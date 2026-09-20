@@ -76,21 +76,21 @@ function logout() {
         <div class="w-full pt-1">
           <button
             v-if="auth.ehPro"
-            class="w-full rounded-lg bg-amber-500/20 px-2.5 py-1 text-[10px] font-black tracking-widest text-amber-300 border border-amber-400/40 uppercase whitespace-nowrap text-center flex items-center justify-center gap-1 cursor-pointer"
+            class="w-full rounded-md bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[10px] font-headline font-bold tracking-wider text-amber-300 border border-amber-500/30 uppercase whitespace-nowrap text-center flex items-center justify-center gap-1.5 cursor-pointer transition-all"
             title="Plano PRO Ativo"
             @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
           >
+            <span class="material-symbols-outlined text-[14px]">verified</span>
             <span>PLANO PRO</span>
-            <span>⭐</span>
           </button>
           <button
             v-else
-            class="w-full rounded-lg bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 px-2.5 py-1 text-[10px] font-black tracking-widest text-slate-950 uppercase transition-all shadow-sm whitespace-nowrap text-center flex items-center justify-center gap-1 cursor-pointer active:scale-95"
+            class="w-full rounded-md bg-primary-container hover:brightness-110 px-2.5 py-1 text-[10px] font-headline font-black tracking-wider text-on-primary-fixed uppercase transition-all shadow-xs whitespace-nowrap text-center flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
             title="Assinar Gestão Motoca PRO"
             @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
           >
+            <span class="material-symbols-outlined text-[14px]">workspace_premium</span>
             <span>SEJA PRO</span>
-            <span>⭐</span>
           </button>
         </div>
       </div>
@@ -188,26 +188,28 @@ function logout() {
             </span>
           </div>
           <h1 class="text-primary-container font-headline font-black text-xs sm:text-sm tracking-tight uppercase truncate">
-            GESTÃO MOTOCA
+            {{ route.name === 'dashboard' ? 'GESTÃO MOTOCA' : 'MOTOCA' }}
           </h1>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
           <button
             v-if="auth.ehPro"
-            class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[9px] font-black text-amber-300 border border-amber-400/40 uppercase whitespace-nowrap min-h-[30px] flex items-center"
+            class="rounded-md bg-amber-500/15 px-2 py-1 text-[9px] font-headline font-bold text-amber-300 border border-amber-500/30 uppercase whitespace-nowrap flex items-center gap-1 transition-all"
             title="Plano PRO Ativo"
             @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
           >
-            PRO ⭐
+            <span class="material-symbols-outlined text-[13px]">verified</span>
+            <span>PRO</span>
           </button>
           <button
             v-else
-            class="rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-amber-950 uppercase shadow-sm whitespace-nowrap min-h-[30px] flex items-center justify-center"
+            class="rounded-md bg-primary-container hover:brightness-110 px-2.5 py-1 text-[9px] font-headline font-black text-on-primary-fixed uppercase shadow-xs whitespace-nowrap flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer"
             title="Assinar Gestão Motoca PRO"
             @click="router.push({ name: 'configuracoes', query: { aba: 'PLANO' } })"
           >
-            SEJA PRO ⭐
+            <span class="material-symbols-outlined text-[13px]">workspace_premium</span>
+            <span>SEJA PRO</span>
           </button>
           <button
             class="topbar-icon-btn text-emerald-400 hover:text-emerald-300"
@@ -333,7 +335,7 @@ function logout() {
 }
 
 .sidebar-title {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 900;
   font-size: 13px;
   letter-spacing: 0.12em;
@@ -443,14 +445,18 @@ function logout() {
   display: flex;
   flex-direction: column;
   overflow-x: clip;
-  padding-top: 4rem;
+  padding-top: calc(3.75rem + env(safe-area-inset-top, 0px));
   padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 @media (min-width: 1024px) {
   .main-area {
     padding-top: 0;
     padding-bottom: 0;
+    padding-left: 0;
+    padding-right: 0;
   }
 }
 
@@ -459,8 +465,11 @@ function logout() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 0.875rem;
-  height: 4rem;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-bottom: 0;
+  height: calc(3.75rem + env(safe-area-inset-top, 0px));
   background: rgb(var(--color-background));
   border-bottom: 1px solid rgb(var(--color-outline-variant) / 0.3);
   position: fixed;
@@ -483,9 +492,9 @@ function logout() {
   background: transparent;
   border: none;
   cursor: pointer;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0.25rem;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0.2rem;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -203,6 +203,42 @@ async function verificarLancamentosConta() {
   }
 }
 
+import { estaDispensado } from '@/utils/snooze'
+
+// ── Sistema Unificado de Alertas (Exclusivo: Máximo 1 banner por vez) ──
+const alertaEmailDispensado = ref(estaDispensado('gm_snooze_email_confirmacao'))
+const alertaProDispensado = ref(estaDispensado('gm_snooze_aviso_pro'))
+
+const precisaConfirmarEmail = computed(() => {
+  if (alertaEmailDispensado.value) return false
+  return !!auth.usuario && !auth.usuario.email_confirmado
+})
+
+const precisaAvisoPro = computed(() => {
+  if (alertaProDispensado.value) return false
+  if (auth.ehPro) return false
+  const status = auth.statusAssinatura
+  if (status?.em_trial) {
+    return (status.dias_trial_restantes ?? 0) <= 3
+  }
+  return true
+})
+
+// Prioridade: 1º E-mail não confirmado -> 2º Aviso PRO/Trial -> 3º Guia (se sem alertas)
+const tipoAlertaAtivo = computed<'email' | 'pro' | null>(() => {
+  if (precisaConfirmarEmail.value) return 'email'
+  if (precisaAvisoPro.value) return 'pro'
+  return null
+})
+
+function onEmailDispensado() {
+  alertaEmailDispensado.value = true
+}
+
+function onProDispensado() {
+  alertaProDispensado.value = true
+}
+
 onMounted(async () => {
   if (!motoStore.carregado) {
     await motoStore.carregarMotos()
@@ -218,11 +254,17 @@ onMounted(async () => {
   <AppLayout>
     <div class="dashboard-page">
 
-      <!-- Banners de Notificação no topo da Página Inicial -->
-      <ConfirmarEmailBanner />
-      <NotificacaoUsuarioFreeBanner />
+      <!-- Sistema Unificado de Alerta Inteligente (No máximo 1 por vez no topo) -->
+      <ConfirmarEmailBanner
+        v-if="tipoAlertaAtivo === 'email'"
+        @dispensado="onEmailDispensado"
+      />
+      <NotificacaoUsuarioFreeBanner
+        v-else-if="tipoAlertaAtivo === 'pro'"
+        @dispensado="onProDispensado"
+      />
       <GuiaPrimeiroAcesso
-        v-if="totalLancamentosConta === null || totalLancamentosConta === 0"
+        v-else-if="totalLancamentosConta === null || totalLancamentosConta === 0"
         :total-lancamentos="totalLancamentosConta ?? totalLancamentosAprox"
       />
 
@@ -283,26 +325,31 @@ onMounted(async () => {
               <div>
                 <div class="flex items-center gap-2 mb-0.5">
                   <span
-                    class="px-2 py-0.5 text-[9px] font-black uppercase rounded-full border"
+                    class="px-2 py-0.5 text-[9px] font-black uppercase rounded-full border inline-flex items-center gap-1"
                     :class="alertaOleoVencido
                       ? 'bg-red-500/30 text-red-200 border-red-500/50'
                       : alertaOleoUrgente
                         ? 'bg-amber-500/30 text-amber-200 border-amber-500/50'
                         : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'"
                   >
-                    PRO ⭐ {{ alertaOleoVencido ? 'CRÍTICO' : alertaOleoUrgente ? 'ALERTA DE MANUTENÇÃO' : 'MOTOR PROTEGIDO' }}
+                    <span class="material-symbols-outlined text-[12px]">workspace_premium</span>
+                    <span>PRO &bull; {{ alertaOleoVencido ? 'CRÍTICO' : alertaOleoUrgente ? 'ALERTA DE MANUTENÇÃO' : 'MOTOR PROTEGIDO' }}</span>
                   </span>
                   <span class="font-label text-[10px] uppercase tracking-wider opacity-70">
                     A cada {{ intervaloOleoConfigurado.toLocaleString('pt-BR') }} KM
                   </span>
                 </div>
 
-                <p v-if="kmRestantesOleo !== null && kmRestantesOleo <= 0" class="text-xs sm:text-sm font-headline font-bold text-red-300">
-                  🚨 Troca de óleo VENCIDA há {{ Math.abs(kmRestantesOleo).toLocaleString('pt-BR') }} KM! Troque o óleo imediatamente para proteger o motor.
+                <p v-if="kmRestantesOleo !== null && kmRestantesOleo <= 0" class="text-xs sm:text-sm font-headline font-bold text-red-300 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-base text-red-400 shrink-0">error</span>
+                  <span>Troca de óleo VENCIDA há {{ Math.abs(kmRestantesOleo).toLocaleString('pt-BR') }} KM! Troque o óleo imediatamente para proteger o motor.</span>
                 </p>
-                <p v-else-if="kmRestantesOleo !== null && alertaOleoUrgente" class="text-xs sm:text-sm font-headline font-bold text-amber-200">
-                  ⚠️ Faltam apenas {{ kmRestantesOleo.toLocaleString('pt-BR') }} KM para a troca de óleo
-                  <span v-if="diasRestantesOleo !== null" class="font-normal opacity-80">(~{{ diasRestantesOleo }} dias no seu ritmo)</span>.
+                <p v-else-if="kmRestantesOleo !== null && alertaOleoUrgente" class="text-xs sm:text-sm font-headline font-bold text-amber-200 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-base text-amber-400 shrink-0">warning</span>
+                  <span>
+                    Faltam apenas {{ kmRestantesOleo.toLocaleString('pt-BR') }} KM para a troca de óleo
+                    <span v-if="diasRestantesOleo !== null" class="font-normal opacity-80">(~{{ diasRestantesOleo }} dias no seu ritmo)</span>.
+                  </span>
                 </p>
                 <p v-else-if="kmRestantesOleo !== null" class="text-xs text-on-surface-variant">
                   Óleo em dia: restam <strong class="text-emerald-400">{{ kmRestantesOleo.toLocaleString('pt-BR') }} KM</strong> para a próxima revisão preventiva.
@@ -319,7 +366,7 @@ onMounted(async () => {
               class="h-8 px-3 rounded-lg text-[10px] font-headline font-black uppercase tracking-wider flex items-center justify-center gap-1 shrink-0 w-full sm:w-auto cursor-pointer transition-all shadow-xs"
               :class="alertaOleoVencido
                 ? 'bg-red-600 hover:bg-red-500 text-white'
-                : 'bg-amber-500 hover:bg-amber-400 text-slate-950'"
+                : 'bg-amber-500 hover:bg-amber-400 text-amber-950'"
               @click="abrirModalTrocaOleo"
             >
               <span class="material-symbols-outlined text-sm">oil_barrel</span>
@@ -406,7 +453,6 @@ onMounted(async () => {
           <template v-else>
             <!-- ── Card principal: Saldo ──────────────────── -->
             <div class="saldo-card">
-              <div class="saldo-card__glow" />
               <p class="label-overline">{{ tituloSaldo }}</p>
               <p v-if="faixaPeriodo" class="label-overline">{{ faixaPeriodo }}</p>
               <div class="flex items-baseline gap-2 mt-1">
@@ -539,7 +585,7 @@ onMounted(async () => {
 }
 
 .page-title {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 900;
   font-size: 1.875rem;
   line-height: 1.1;
@@ -574,7 +620,7 @@ onMounted(async () => {
   background: rgb(var(--color-surface-container));
   padding: 0.5rem 0.85rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(var(--color-primary-container) / 0.25);
+  border: 1px solid rgb(var(--color-outline-variant) / 0.4);
   margin-top: 0.75rem;
   gap: 0.75rem;
 }
@@ -643,6 +689,8 @@ onMounted(async () => {
 /* ─── Card section genérico ──────────────────────────────── */
 .card-section {
   background: rgb(var(--color-surface-container));
+  border: 1px solid rgb(var(--color-outline-variant) / 0.3);
+  border-radius: 0.875rem;
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
@@ -662,7 +710,8 @@ onMounted(async () => {
   font-weight: 700;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  border: 1px solid rgb(var(--color-outline-variant));
+  border: 1px solid rgb(var(--color-outline-variant) / 0.6);
+  border-radius: 0.5rem;
   cursor: pointer;
   transition: all 0.15s;
   background: rgb(var(--color-surface));
@@ -695,6 +744,7 @@ onMounted(async () => {
   gap: 0.5rem;
   background: rgb(var(--color-error-container));
   color: rgb(var(--color-on-error-container));
+  border-radius: 0.5rem;
   padding: 0.75rem 1rem;
   font-size: 12px;
 }
@@ -702,21 +752,11 @@ onMounted(async () => {
 /* ─── Card de Saldo ──────────────────────────────────────── */
 .saldo-card {
   background: rgb(var(--color-surface-container-low));
+  border: 1px solid rgb(var(--color-outline-variant) / 0.35);
+  border-radius: 0.875rem;
   padding: 1.25rem;
   position: relative;
   overflow: hidden;
-}
-
-.saldo-card__glow {
-  position: absolute;
-  top: -5rem;
-  right: -5rem;
-  width: 10rem;
-  height: 10rem;
-  background: rgb(var(--color-primary-container) / 0.1);
-  border-radius: 50%;
-  filter: blur(2rem);
-  pointer-events: none;
 }
 
 /* ─── Link histórico ─────────────────────────────────────── */
@@ -727,7 +767,8 @@ onMounted(async () => {
   width: 100%;
   padding: 1rem;
   background: rgb(var(--color-surface-container));
-  border: 1px solid rgb(var(--color-outline-variant));
+  border: 1px solid rgb(var(--color-outline-variant) / 0.4);
+  border-radius: 0.75rem;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -745,6 +786,8 @@ onMounted(async () => {
 
 .metric-card {
   background: rgb(var(--color-surface-container));
+  border: 1px solid rgb(var(--color-outline-variant) / 0.3);
+  border-radius: 0.75rem;
   padding: 1rem;
 }
 
@@ -760,7 +803,8 @@ onMounted(async () => {
   align-items: center;
   gap: 0.5rem;
   background: rgb(var(--color-surface));
-  border: 2px solid rgb(var(--color-outline-variant));
+  border: 1px solid rgb(var(--color-outline-variant));
+  border-radius: 0.75rem;
   padding: 0.75rem 0.625rem;
   cursor: pointer;
   transition: all 0.2s;
@@ -788,6 +832,7 @@ onMounted(async () => {
 .action-card__icon {
   width: 2.25rem;
   height: 2.25rem;
+  border-radius: 0.5rem;
   display: flex;
   align-items: center;
   justify-content: center;

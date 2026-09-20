@@ -52,3 +52,8 @@ class AssinaturaStatusResposta(BaseModel):
     em_trial: bool = False
     dias_trial_restantes: int = 0
     stripe_publishable_key: str = ""
+
+
+class PortalClienteResposta(BaseModel):
+    portal_url: str
+

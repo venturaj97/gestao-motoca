@@ -946,8 +946,8 @@ onMounted(async () => {
         <!-- Lista de lançamentos -->
         <ul v-if="lancamentosFiltrados.length" class="space-y-1">
           <li v-for="l in lancamentosFiltrados" :key="l.id"
-            class="scannable-row flex items-center justify-between py-3 px-1 cursor-pointer transition-colors hover:bg-surface-container-high/50"
-            :class="{ 'bg-surface-container-highest/60 border-l-2 border-outline-variant': modoSelecao && ehSelecionado(l.id) }"
+            class="scannable-row flex items-center justify-between py-3 px-2 cursor-pointer transition-colors hover:bg-surface-container-high/50 rounded-lg"
+            :class="{ 'bg-surface-container-highest ring-1 ring-inset ring-outline-variant': modoSelecao && ehSelecionado(l.id) }"
             @click="clicarNaLinha(l)">
             <div class="flex items-center gap-3">
 
@@ -1099,13 +1099,14 @@ onMounted(async () => {
           <div v-if="subAbaRelatorio === 'visao_geral' && inteligencia" class="space-y-4 animate-in fade-in duration-150">
             <!-- 1. COMPARATIVO VS MÊS ANTERIOR (VERDE & ROSA FINANCEIRO) -->
             <div class="space-y-2">
-              <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-                📊 RESUMO FINANCEIRO E SALDO DO MÊS
+              <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-primary-container">finance_mode</span>
+                <span>RESUMO FINANCEIRO E SALDO DO MÊS</span>
               </p>
               <div class="grid grid-cols-3 gap-2">
 
                 <!-- CARD FATURAMENTO (VERDE) -->
-                <div class="bg-surface-container p-3 border-l-2 border-primary-container rounded-r-lg">
+                <div class="bg-surface-container p-3 border border-primary-container/30 rounded-xl">
                   <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
                     FATURAMENTO
                   </p>
@@ -1124,7 +1125,7 @@ onMounted(async () => {
                 </div>
 
                 <!-- CARD DESPESAS (ROSA/VERMELHO) -->
-                <div class="bg-surface-container p-3 border-l-2 border-secondary rounded-r-lg">
+                <div class="bg-surface-container p-3 border border-secondary/30 rounded-xl">
                   <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
                     DESPESAS
                   </p>
@@ -1143,8 +1144,8 @@ onMounted(async () => {
                 </div>
 
                 <!-- CARD LUCRO REAL (VERDE SE >= 0, ROSA SE < 0) -->
-                <div class="bg-surface-container p-3 border-l-2 rounded-r-lg"
-                  :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'border-secondary' : 'border-primary-container'">
+                <div class="bg-surface-container p-3 border rounded-xl"
+                  :class="ehNegativo(inteligencia.comparativo.lucro.valor_atual) ? 'border-secondary/40' : 'border-primary-container/40'">
                   <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mb-1">
                     LUCRO REAL
                   </p>
@@ -1183,12 +1184,13 @@ onMounted(async () => {
             <!-- GRÁFICO COMPARATIVO: GANHOS X GASTOS POR DIA DA SEMANA -->
             <div class="bg-surface-container p-3.5 rounded-xl border border-primary-container/30 space-y-3">
               <div class="flex items-center justify-between">
-                <p class="font-label text-[9px] font-bold tracking-widest text-primary-container uppercase">
-                  📊 COMPARATIVO DIÁRIO: GANHOS (VERDE) X GASTOS (ROSA)
+                <p class="font-label text-[9px] font-bold tracking-widest text-primary-container uppercase flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-sm text-primary-container">bar_chart</span>
+                  <span>COMPARATIVO DIÁRIO: GANHOS X GASTOS</span>
                 </p>
-                <div class="flex gap-2 font-label text-[8px] font-bold uppercase">
-                  <span class="text-primary-container">🟢 Ganhos</span>
-                  <span class="text-secondary">🔴 Gastos</span>
+                <div class="flex gap-2 font-label text-[8px] font-bold uppercase items-center">
+                  <span class="flex items-center gap-1 text-primary-container"><span class="w-1.5 h-1.5 rounded-full bg-primary-container inline-block"></span> Ganhos</span>
+                  <span class="flex items-center gap-1 text-secondary"><span class="w-1.5 h-1.5 rounded-full bg-secondary inline-block"></span> Gastos</span>
                 </div>
               </div>
 
@@ -1226,8 +1228,9 @@ onMounted(async () => {
 
             <!-- RESUMO EXECUTIVO (INSIGHTS DA IA MOTOCA) -->
             <div v-if="inteligencia.insights.length" class="space-y-2 pt-1">
-              <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-                💡 RESUMO EXECUTIVO DO MOTOCA
+              <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-purple-400">insights</span>
+                <span>RESUMO EXECUTIVO DO MOTOCA</span>
               </p>
               <div class="bg-surface-container p-3.5 rounded-xl space-y-2 border border-purple-500/30">
                 <div v-for="(insight, idx) in inteligencia.insights" :key="idx"
@@ -1335,10 +1338,11 @@ onMounted(async () => {
                 </div>
               </div>
 
-              <!-- 📊 RANKING DE FATURAMENTO POR APLICATIVO -->
+              <!-- RANKING DE FATURAMENTO POR APLICATIVO -->
               <div class="bg-surface-container p-3.5 rounded-xl border border-outline-variant/30 space-y-2.5">
-                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase">
-                  📊 RANKING DETALHADO DE APPS
+                <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-sm text-primary-container">leaderboard</span>
+                  <span>RANKING DETALHADO DE APPS</span>
                 </p>
 
                 <div class="space-y-2">
@@ -1836,7 +1840,7 @@ onMounted(async () => {
                     type="button"
                     :disabled="salvandoNovoKm || !novoKmValor || Number(novoKmValor) <= 0"
                     @click="salvarNovoKmRegistro"
-                    class="h-9 px-4 rounded-xl font-label text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 disabled:opacity-40 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                    class="h-9 px-4 rounded-xl font-label text-xs font-black bg-cyan-500 hover:bg-cyan-400 text-cyan-950 disabled:opacity-40 transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                   >
                     <span v-if="salvandoNovoKm" class="material-symbols-outlined text-xs animate-spin">sync</span>
                     <span>REGISTRAR</span>

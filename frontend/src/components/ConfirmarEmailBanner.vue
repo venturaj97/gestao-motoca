@@ -1,16 +1,35 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { solicitarConfirmacaoEmail, confirmarEmail } from '@/api/recuperacao'
+import { estaDispensado, dispensarPorDias } from '@/utils/snooze'
+
+const CHAVE_SNOOZE = 'gm_snooze_email_confirmacao'
+
+const emit = defineEmits<{
+  (e: 'dispensado'): void
+}>()
 
 const authStore = useAuthStore()
 
+const dispensado = ref(estaDispensado(CHAVE_SNOOZE))
 const mostrarModal = ref(false)
 const etapa = ref(1) // 1: Pedir envio, 2: Digitar PIN
 const pin = ref('')
 const carregando = ref(false)
 const erro = ref('')
 const sucesso = ref('')
+
+const deveExibir = computed(() => {
+  if (dispensado.value) return false
+  return !!authStore.usuario && !authStore.usuario.email_confirmado
+})
+
+function dispensarBanner() {
+  dispensarPorDias(CHAVE_SNOOZE, 7)
+  dispensado.value = true
+  emit('dispensado')
+}
 
 async function iniciarEnvio() {
   erro.value = ''
@@ -60,33 +79,42 @@ function fecharModal() {
 </script>
 
 <template>
-  <!-- Exibe apenas se o usuário estiver logado e email_confirmado for false -->
-  <div v-if="authStore.usuario && !authStore.usuario.email_confirmado" class="mb-6">
+  <!-- Exibe apenas se o usuário estiver logado, não confirmado e não dispensado -->
+  <div v-if="deveExibir" class="mb-3">
     <div
-      class="bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 px-4 py-3 sm:px-6 sm:py-4
-             flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl shadow-sm"
+      class="relative overflow-hidden rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-slate-950 px-3 py-2 sm:px-4 shadow-sm backdrop-blur-md flex items-center justify-between gap-2.5 min-h-[42px]"
     >
-      <div class="flex items-center gap-3">
-        <span class="material-symbols-outlined text-amber-600 dark:text-amber-400 text-2xl flex-shrink-0" aria-hidden="true">mark_email_unread</span>
-        <div>
-          <p class="font-headline font-bold text-sm text-amber-900 dark:text-amber-300 uppercase tracking-wide">
-            E-mail Não Confirmado
-          </p>
-          <p class="font-body text-xs text-amber-950 dark:text-amber-100 font-medium">
-            Confirme seu e-mail para garantir a recuperação da sua conta se precisar trocar de celular ou senha.
-          </p>
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <span class="material-symbols-outlined text-amber-400 text-lg flex-shrink-0" aria-hidden="true">mark_email_unread</span>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="rounded px-1.5 py-0.5 text-[9px] font-headline font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+            E-MAIL
+          </span>
+          <span class="text-xs font-body font-medium text-amber-100 truncate">
+            Confirme seu e-mail para proteger sua conta
+          </span>
         </div>
       </div>
 
-      <button
-        aria-label="Abrir modal para confirmar e-mail"
-        class="bg-amber-500 hover:bg-amber-400 text-amber-950 font-headline font-extrabold text-xs
-               px-4 py-2.5 uppercase tracking-widest transition-colors flex items-center gap-1.5 flex-shrink-0 rounded-lg min-h-[44px]"
-        @click="mostrarModal = true"
-      >
-        <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span>
-        CONFIRMAR AGORA
-      </button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          aria-label="Abrir modal para confirmar e-mail"
+          class="h-7 px-2.5 bg-amber-400 hover:bg-amber-300 active:scale-95 text-amber-950 font-headline font-black text-[10px] uppercase tracking-wider rounded-md flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+          @click="mostrarModal = true"
+        >
+          <span class="material-symbols-outlined text-xs" aria-hidden="true">verified</span>
+          <span>Confirmar</span>
+        </button>
+        <button
+          type="button"
+          class="w-7 h-7 text-slate-400 hover:text-white hover:bg-slate-800/60 rounded-md flex items-center justify-center transition-colors cursor-pointer"
+          title="Dispensar por 7 dias"
+          @click="dispensarBanner"
+        >
+          <span class="material-symbols-outlined text-sm">close</span>
+        </button>
+      </div>
     </div>
 
     <!-- Modal de Confirmação -->
@@ -109,7 +137,7 @@ function fecharModal() {
               Confirmar E-mail
             </h3>
             <p class="font-label text-xs text-on-surface-variant">
-              {{ authStore.usuario.email }}
+              {{ authStore.usuario?.email }}
             </p>
           </div>
         </div>
@@ -139,7 +167,7 @@ function fecharModal() {
         <!-- Etapa 2: Digitar PIN -->
         <form v-else novalidate class="space-y-4" @submit.prevent="handleConfirmarPin">
           <p class="font-body text-xs text-on-surface-variant">
-            Insira abaixo o código de 6 dígitos enviado para <strong>{{ authStore.usuario.email }}</strong>:
+            Insira abaixo o código de 6 dígitos enviado para <strong>{{ authStore.usuario?.email }}</strong>:
           </p>
 
           <div v-if="sucesso" class="bg-primary-container text-on-primary-fixed text-xs font-label font-bold px-4 py-3">

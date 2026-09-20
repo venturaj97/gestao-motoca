@@ -133,6 +133,31 @@ def cancelar_assinatura_stripe(subscription_id: str) -> None:
     )
 
 
+def criar_portal_session(db: Session, usuario: Usuario, origin: str | None = None) -> dict:
+    """Cria uma sessão do Stripe Customer Portal para o cliente gerenciar ou cancelar assinatura."""
+    from fastapi import HTTPException
+
+    customer_id = _obter_ou_criar_customer(db, usuario)
+    base_url = (origin or settings.frontend_url).rstrip("/")
+    return_url = f"{base_url}/configuracoes?aba=PLANO"
+
+    try:
+        session = stripe.billing_portal.Session.create(
+            customer=customer_id,
+            return_url=return_url,
+        )
+        return {"portal_url": session.url}
+    except stripe.error.InvalidRequestError as err:
+        error_msg = str(err)
+        if "customer portal" in error_msg.lower() or "not active" in error_msg.lower() or "configuration" in error_msg.lower():
+            raise HTTPException(
+                status_code=400,
+                detail="O Customer Portal precisa ser ativado no seu Stripe Dashboard (Configurações > Billing > Customer portal)."
+            )
+        raise HTTPException(status_code=400, detail=error_msg)
+
+
+
 def obter_usuario_id_de_subscription(subscription: dict) -> int | None:
     """Extrai o usuario_id dos metadados de uma subscription."""
     metadata = subscription.get("metadata", {})

@@ -6,6 +6,10 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+import { estaDispensado, dispensarPorDias } from '@/utils/snooze'
+
+const CHAVE_SNOOZE = 'gm_snooze_pwa_banner'
+
 const deferredPrompt = ref<BeforeInstallPromptEvent | null>(null)
 const mostrarBanner = ref(false)
 const ehIos = ref(false)
@@ -22,7 +26,7 @@ function handleBeforeInstallPrompt(e: Event) {
   e.preventDefault()
   window.deferredPwaPrompt = e
   deferredPrompt.value = e as BeforeInstallPromptEvent
-  if (!sessionStorage.getItem('pwa_banner_fechado') && !jaInstalado.value) {
+  if (!estaDispensado(CHAVE_SNOOZE) && !jaInstalado.value) {
     mostrarBanner.value = true
   }
 }
@@ -41,7 +45,7 @@ async function instalarApp() {
 
 function fecharBanner() {
   mostrarBanner.value = false
-  sessionStorage.setItem('pwa_banner_fechado', 'true')
+  dispensarPorDias(CHAVE_SNOOZE, 7)
 }
 
 onMounted(() => {
@@ -58,8 +62,8 @@ onMounted(() => {
     deferredPrompt.value = window.deferredPwaPrompt as BeforeInstallPromptEvent
   }
 
-  // Se não fechou a sessão e (tem o prompt do Android/Chrome ou é iOS), mostra o banner
-  if (!sessionStorage.getItem('pwa_banner_fechado')) {
+  // Se não dispensou nos últimos 7 dias e (tem o prompt ou é iOS), mostra o banner
+  if (!estaDispensado(CHAVE_SNOOZE)) {
     if (deferredPrompt.value || ehIos.value) {
       mostrarBanner.value = true
     }

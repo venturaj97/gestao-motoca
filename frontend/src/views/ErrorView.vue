@@ -26,9 +26,9 @@ function recarregar() {
 
     <main class="relative z-10 max-w-lg w-full text-center space-y-6">
       <!-- Badge de Status -->
-      <div class="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-red-300 shadow-sm">
-        <span aria-hidden="true">⚠️</span>
-        <span>SISTEMA • FALHA INESPERADA</span>
+      <div class="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-red-300 shadow-sm">
+        <span class="material-symbols-outlined text-sm" aria-hidden="true">warning</span>
+        <span>SISTEMA &bull; FALHA INESPERADA</span>
       </div>
 
       <!-- Ícone Visual de Erro -->

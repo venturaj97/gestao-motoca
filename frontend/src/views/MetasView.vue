@@ -1076,7 +1076,7 @@ onMounted(carregar)
 }
 
 .page-title {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 900;
   font-size: 2rem;
   letter-spacing: -0.03em;
@@ -1191,7 +1191,7 @@ onMounted(carregar)
 }
 
 .secao-titulo {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 900;
   font-size: 11px;
   letter-spacing: 0.15em;
@@ -1252,7 +1252,7 @@ onMounted(carregar)
 }
 
 .meta-card__nome {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 800;
   font-size: 14px;
   letter-spacing: 0.02em;
@@ -1310,7 +1310,7 @@ onMounted(carregar)
 
 .meta-card__valor {
   display: block;
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 800;
   font-size: 16px;
   color: rgb(var(--color-on-surface));
@@ -1482,7 +1482,7 @@ onMounted(carregar)
 }
 
 .cofre-card__nome {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 800;
   font-size: 13px;
   color: rgb(var(--color-on-surface));
@@ -1521,14 +1521,14 @@ onMounted(carregar)
 }
 
 .cofre-card__realizado {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 900;
   font-size: 17px;
   color: rgb(var(--color-primary-container));
 }
 
 .cofre-card__meta {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 700;
   font-size: 15px;
   color: rgb(var(--color-on-surface-variant));
@@ -1580,7 +1580,7 @@ onMounted(carregar)
 }
 
 .empty-state__title {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 800;
   font-size: 16px;
   color: rgb(var(--color-on-surface));
@@ -1638,7 +1638,7 @@ onMounted(carregar)
 }
 
 .meta-lista-item__nome {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 700;
   font-size: 13px;
   color: rgb(var(--color-on-surface));
@@ -1691,7 +1691,7 @@ onMounted(carregar)
 }
 
 .modal-titulo {
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 900;
   font-size: 14px;
   letter-spacing: 0.1em;
@@ -1796,7 +1796,7 @@ onMounted(carregar)
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-headline, 'Space Grotesk', sans-serif);
+  font-family: var(--font-headline, 'Chakra Petch', sans-serif);
   font-weight: 700;
   font-size: 12px;
   background: rgb(var(--color-surface));

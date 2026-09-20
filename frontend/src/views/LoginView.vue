@@ -327,8 +327,9 @@ async function handleLogin() {
             Enviamos um e-mail para <strong>{{ emailRecuperacao }}</strong>. Digite o código de 6 dígitos recebido e sua nova senha:
           </p>
 
-          <div v-if="sucessoRecuperacao" class="bg-primary-container/20 text-primary-fixed border-l-2 border-primary-fixed text-xs p-3 font-label">
-            {{ sucessoRecuperacao }}
+          <div v-if="sucessoRecuperacao" class="bg-primary-container/15 text-primary-container border border-primary-container/40 rounded-xl text-xs p-3.5 font-label flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">check_circle</span>
+            <span>{{ sucessoRecuperacao }}</span>
           </div>
 
           <div>

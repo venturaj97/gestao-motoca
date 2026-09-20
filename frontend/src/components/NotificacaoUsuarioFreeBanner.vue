@@ -2,16 +2,23 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { estaDispensado, dispensarPorDias } from '@/utils/snooze'
+
+const CHAVE_SNOOZE = 'gm_snooze_aviso_pro'
+
+const emit = defineEmits<{
+  (e: 'dispensado'): void
+}>()
 
 const router = useRouter()
 const authStore = useAuthStore()
 
-// Permite fechar a notificação temporariamente na sessão
-const fechado = ref(sessionStorage.getItem('notificacao_assinatura_fechada') === 'true')
+const dispensado = ref(estaDispensado(CHAVE_SNOOZE))
 
 function fecharNotificacao() {
-  fechado.value = true
-  sessionStorage.setItem('notificacao_assinatura_fechada', 'true')
+  dispensarPorDias(CHAVE_SNOOZE, 7)
+  dispensado.value = true
+  emit('dispensado')
 }
 
 function irParaPlanos() {
@@ -34,7 +41,7 @@ const usuarioFreeExpirado = computed(() => {
 
 // Exibição estritamente exclusiva: apenas um dos dois ou nenhum
 const deveExibir = computed(() => {
-  if (fechado.value) return false
+  if (dispensado.value) return false
   return trialTerminando.value || usuarioFreeExpirado.value
 })
 
@@ -44,68 +51,59 @@ const diasRestantes = computed(() => authStore.statusAssinatura?.dias_trial_rest
 <template>
   <div v-if="deveExibir" class="mb-3">
     <div
-      class="relative overflow-hidden rounded-xl border p-2.5 sm:py-2.5 sm:px-3.5 shadow-md backdrop-blur-md transition-all"
+      class="relative overflow-hidden rounded-xl border px-3 py-2 sm:px-4 shadow-sm backdrop-blur-md flex items-center justify-between gap-2.5 min-h-[42px] transition-all"
       :class="trialTerminando
-        ? 'border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-slate-900/95 to-slate-950'
-        : 'border-amber-500/25 bg-gradient-to-r from-amber-500/10 via-slate-900/90 to-slate-950'"
+        ? 'border-amber-500/35 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-slate-950'
+        : 'border-primary-container/30 bg-gradient-to-r from-primary-container/10 via-slate-900/90 to-slate-950'"
     >
-      <!-- Botão de Fechar discreto -->
-      <button
-        type="button"
-        class="absolute top-2 right-2 text-slate-400 hover:text-white transition-colors p-1 rounded-md hover:bg-slate-800/60 z-10"
-        title="Ocultar aviso"
-        @click="fecharNotificacao"
-      >
-        <span class="material-symbols-outlined text-sm">close</span>
-      </button>
+      <!-- Conteúdo do Banner: Ícone + Badge + Texto -->
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <span
+          class="material-symbols-outlined text-lg flex-shrink-0"
+          :class="trialTerminando ? 'text-amber-400' : 'text-primary-container'"
+        >
+          {{ trialTerminando ? 'hourglass_top' : 'workspace_premium' }}
+        </span>
 
-      <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 pr-6 sm:pr-0">
-        <!-- Conteúdo do Banner -->
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div
-            class="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg shrink-0 border"
+        <div class="flex items-center gap-2 min-w-0">
+          <span
+            class="rounded px-1.5 py-0.5 text-[9px] font-headline font-bold uppercase tracking-wider shrink-0 border"
             :class="trialTerminando
-              ? 'bg-amber-500/25 text-amber-300 border-amber-500/40 text-base'
-              : 'bg-amber-500/15 text-amber-300 border-amber-500/30 text-base'"
+              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+              : 'bg-primary-container/20 text-primary-container border-primary-container/30'"
           >
-            <span>{{ trialTerminando ? '⏳' : '⭐' }}</span>
-          </div>
+            {{ trialTerminando ? `TESTE ${diasRestantes}D` : 'PRO' }}
+          </span>
 
-          <div class="space-y-0.5 min-w-0">
-            <!-- Header do banner -->
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span
-                class="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider border"
-                :class="trialTerminando
-                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-amber-500/20 text-amber-300 border-amber-500/30'"
-              >
-                {{ trialTerminando ? `TESTE GRÁTIS (${diasRestantes}D)` : 'PLANO PRO ⭐' }}
-              </span>
-              <span class="text-xs font-bold text-white tracking-tight truncate">
-                {{ trialTerminando
-                  ? `Restam apenas ${diasRestantes} ${diasRestantes === 1 ? 'dia' : 'dias'} de teste!`
-                  : 'Desbloqueie todo o poder do Gestão Motoca' }}
-              </span>
-            </div>
-
-            <!-- Texto compacto -->
-            <p class="text-[11px] text-slate-300 leading-tight">
-              {{ trialTerminando
-                ? 'Garanta sua assinatura agora e mantenha relatórios por KM, metas e alertas sem interrupção.'
-                : 'Acesse relatórios completos por KM, metas financeiras e alertas inteligentes de manutenção.' }}
-            </p>
-          </div>
+          <span class="text-xs font-body font-medium text-slate-200 truncate">
+            {{ trialTerminando
+              ? `Restam ${diasRestantes} ${diasRestantes === 1 ? 'dia' : 'dias'} de teste! Garanta o PRO sem interrupção.`
+              : 'Desbloqueie relatórios por KM, metas e alertas inteligentes.' }}
+          </span>
         </div>
+      </div>
 
-        <!-- Botão CTA compacto -->
+      <!-- Ações: Botão CTA + Botão Fechar -->
+      <div class="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
-          class="h-7.5 px-3 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-headline font-black text-[10px] uppercase shadow-sm transition-all flex items-center justify-center gap-1 shrink-0 w-full sm:w-auto cursor-pointer active:scale-95"
+          class="h-7 px-2.5 rounded-md font-headline font-black text-[10px] uppercase tracking-wider shadow-xs transition-all flex items-center gap-1 shrink-0 cursor-pointer active:scale-95"
+          :class="trialTerminando
+            ? 'bg-amber-400 hover:bg-amber-300 text-amber-950'
+            : 'bg-primary-container hover:brightness-110 text-on-primary-fixed'"
           @click="irParaPlanos"
         >
-          <span>{{ trialTerminando ? 'Garantir PRO ⭐' : 'Seja PRO ⭐' }}</span>
+          <span>{{ trialTerminando ? 'Garantir PRO' : 'Seja PRO' }}</span>
           <span class="material-symbols-outlined text-xs">arrow_forward</span>
+        </button>
+
+        <button
+          type="button"
+          class="w-7 h-7 text-slate-400 hover:text-white hover:bg-slate-800/60 rounded-md flex items-center justify-center transition-colors cursor-pointer"
+          title="Dispensar por 7 dias"
+          @click="fecharNotificacao"
+        >
+          <span class="material-symbols-outlined text-sm">close</span>
         </button>
       </div>
     </div>
