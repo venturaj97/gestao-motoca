@@ -288,5 +288,64 @@ async def test_criar_portal_cliente_com_sucesso(client, db_session):
         assert data["portal_url"] == "https://billing.stripe.com/p/session/test_session_123"
 
 
+@pytest.mark.anyio
+async def test_status_assinatura_infinitepay_sem_renovacao_automatica(client, db_session):
+    from datetime import datetime, timedelta, timezone
+    from app.models.usuario import Usuario
+
+    headers = await _criar_usuario_logado(client, email="inf_user@test.com")
+    user = db_session.query(Usuario).filter_by(email="inf_user@test.com").first()
+
+    # Simula ativação via InfinitePay
+    user.plano = "PRO"
+    user.stripe_subscription_id = "infinitepay_tx_999888"
+    user.plano_expira_em = datetime.now(timezone.utc) + timedelta(days=30)
+    db_session.commit()
+
+    resp = await client.get("/assinaturas/status", headers=headers)
+    assert resp.status_code == 200
+    data = resp.json()
+
+    assert data["plano"] == "PRO"
+    assert data["gateway"] == "infinitepay"
+    assert data["recorrente"] is False
+    assert data["stripe_subscription_id"] is None
+    assert data["cancel_at_period_end"] is False
+
+    # Tentar abrir portal Stripe para conta InfinitePay deve falhar com 400
+    resp_portal = await client.post("/assinaturas/portal", headers=headers)
+    assert resp_portal.status_code == 400
+    assert "InfinitePay" in resp_portal.json()["detail"]
+
+
+@pytest.mark.anyio
+async def test_renovacao_infinitepay_adiciona_mes_calendario(client, db_session):
+    from datetime import datetime, timezone
+    from app.models.usuario import Usuario
+    from app.services.assinatura_service import confirmar_retorno_infinitepay
+
+    headers = await _criar_usuario_logado(client, email="cal_renovacao@test.com")
+    user = db_session.query(Usuario).filter_by(email="cal_renovacao@test.com").first()
+
+    # Define que o plano vencia exatamente em 01/10/2026
+    data_inicio = datetime(2026, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
+    user.plano = "PRO"
+    user.plano_expira_em = data_inicio
+    user.stripe_subscription_id = "infinitepay_tx_old"
+    db_session.commit()
+
+    # Faz novo pagamento de 1 mês via InfinitePay
+    res = confirmar_retorno_infinitepay(db_session, user, order_nsu=f"user_{user.id}_123", plano="mensal")
+    assert res["sucesso"] is True
+
+    db_session.refresh(user)
+    # Como outubro tem 31 dias, somando 1 mês calendário DEVE dar 01/11/2026 (e NÃO 31/10/2026)
+    assert user.plano_expira_em.year == 2026
+    assert user.plano_expira_em.month == 11
+    assert user.plano_expira_em.day == 1
+    assert user.plano_expira_em.hour == 12
+
+
+
 
 

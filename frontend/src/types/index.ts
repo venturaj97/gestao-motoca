@@ -43,6 +43,8 @@ export interface AssinaturaStatusResposta {
   dias_trial_restantes: number
   stripe_publishable_key: string
   cancel_at_period_end?: boolean
+  gateway?: 'stripe' | 'infinitepay' | string | null
+  recorrente?: boolean
 }
 
 export interface PrecoPlano {

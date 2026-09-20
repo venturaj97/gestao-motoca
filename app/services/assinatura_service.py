@@ -84,8 +84,25 @@ def processar_webhook_event(payload: bytes, sig_header: str) -> dict:
     return event
 
 
-def ativar_plano_pro(db: Session, usuario_id: int, subscription_id: str, current_period_end: int) -> None:
-    """Marca o usuario como PRO com data de expiracao, somando saldo restante de trial/periodo anterior."""
+import calendar
+
+
+def adicionar_meses_calendario(dt: datetime, meses: int = 1) -> datetime:
+    """Adiciona meses respeitando o calendário (ex: 01/10 + 1 mês = 01/11, 31/01 + 1 mês = 28/02)."""
+    ano = dt.year + (dt.month + meses - 1) // 12
+    mes = (dt.month + meses - 1) % 12 + 1
+    dia = min(dt.day, calendar.monthrange(ano, mes)[1])
+    return dt.replace(year=ano, month=mes, day=dia)
+
+
+def ativar_plano_pro(
+    db: Session,
+    usuario_id: int,
+    subscription_id: str | None,
+    current_period_end: int | None = None,
+    meses: int | None = None,
+) -> None:
+    """Marca o usuario como PRO com data de expiracao no calendario, acumulando vigencia existente."""
     from sqlalchemy import select
 
     usuario = db.execute(select(Usuario).where(Usuario.id == usuario_id)).scalar_one_or_none()
@@ -96,16 +113,38 @@ def ativar_plano_pro(db: Session, usuario_id: int, subscription_id: str, current
     usuario.stripe_subscription_id = subscription_id
 
     agora = datetime.now(timezone.utc)
-    nova_expiracao = datetime.fromtimestamp(current_period_end, tz=timezone.utc)
+    is_infinitepay = bool(subscription_id and "infinitepay" in subscription_id.lower())
 
-    # Se o usuário já possuía período de trial ou vigência válida no futuro, soma os dias restantes!
-    if usuario.plano_expira_em:
-        exp_atual = usuario.plano_expira_em
-        if exp_atual.tzinfo is None:
-            exp_atual = exp_atual.replace(tzinfo=timezone.utc)
-        if exp_atual > agora:
-            segundos_restantes = (exp_atual - agora).total_seconds()
-            nova_expiracao = nova_expiracao + timedelta(seconds=segundos_restantes)
+    if meses is not None and meses > 0:
+        data_base = agora
+        if usuario.plano_expira_em:
+            exp_atual = usuario.plano_expira_em
+            if exp_atual.tzinfo is None:
+                exp_atual = exp_atual.replace(tzinfo=timezone.utc)
+            if exp_atual > agora:
+                data_base = exp_atual
+        nova_expiracao = adicionar_meses_calendario(data_base, meses)
+    elif is_infinitepay:
+        qte_meses = 12 if (current_period_end and current_period_end - int(agora.timestamp()) > 100 * 86400) else 1
+        data_base = agora
+        if usuario.plano_expira_em:
+            exp_atual = usuario.plano_expira_em
+            if exp_atual.tzinfo is None:
+                exp_atual = exp_atual.replace(tzinfo=timezone.utc)
+            if exp_atual > agora:
+                data_base = exp_atual
+        nova_expiracao = adicionar_meses_calendario(data_base, qte_meses)
+    elif current_period_end:
+        nova_expiracao = datetime.fromtimestamp(current_period_end, tz=timezone.utc)
+        if usuario.plano_expira_em:
+            exp_atual = usuario.plano_expira_em
+            if exp_atual.tzinfo is None:
+                exp_atual = exp_atual.replace(tzinfo=timezone.utc)
+            if exp_atual > agora:
+                segundos_restantes = (exp_atual - agora).total_seconds()
+                nova_expiracao = nova_expiracao + timedelta(seconds=segundos_restantes)
+    else:
+        nova_expiracao = adicionar_meses_calendario(agora, 1)
 
     usuario.plano_expira_em = nova_expiracao
     db.commit()
@@ -263,15 +302,13 @@ def processar_webhook_infinitepay(db: Session, payload: dict) -> dict:
     if not usuario_id:
         return {"success": False, "message": "Pedido não encontrado"}
 
-    from datetime import timedelta
     import logging
     logger = logging.getLogger("app.services.assinatura_service")
 
-    dias = 365 if amount >= 8900 else 30
-    expira_em_ts = int((datetime.now(timezone.utc) + timedelta(days=dias)).timestamp())
+    meses = 12 if amount >= 8900 else 1
 
-    ativar_plano_pro(db, usuario_id, f"infinitepay_{transaction_nsu}", expira_em_ts)
-    msg_log = f"[WEBHOOK INFINITEPAY RECEBIDO & PROCESSADO] usuario_id={usuario_id}, tx_nsu={transaction_nsu}, order_nsu={order_nsu}, amount={amount}, dias={dias}"
+    ativar_plano_pro(db, usuario_id, f"infinitepay_{transaction_nsu}", meses=meses)
+    msg_log = f"[WEBHOOK INFINITEPAY RECEBIDO & PROCESSADO] usuario_id={usuario_id}, tx_nsu={transaction_nsu}, order_nsu={order_nsu}, amount={amount}, meses={meses}"
     logger.info(msg_log)
     print(msg_log)
 
@@ -373,17 +410,16 @@ def confirmar_retorno_infinitepay(db: Session, usuario: Usuario, order_nsu: str 
             except ValueError:
                 pass
 
-    dias = 365 if (plano == "anual" or (order_nsu and "anual" in order_nsu)) else 30
-    expira_em_ts = int((datetime.now(timezone.utc) + timedelta(days=dias)).timestamp())
+    meses = 12 if (plano == "anual" or (order_nsu and "anual" in order_nsu)) else 1
     tx_id = transaction_nsu or order_nsu or "return_infinitepay"
 
-    ativar_plano_pro(db, target_user_id, f"infinitepay_{tx_id}", expira_em_ts)
+    ativar_plano_pro(db, target_user_id, f"infinitepay_{tx_id}", meses=meses)
 
-    msg_log = f"[PAGAMENTO REGISTRADO - INFINITEPAY] usuario_id={target_user_id}, tx_id={tx_id}, order_nsu={order_nsu}, dias={dias}, expira_em_ts={expira_em_ts}"
+    msg_log = f"[PAGAMENTO REGISTRADO - INFINITEPAY] usuario_id={target_user_id}, tx_id={tx_id}, order_nsu={order_nsu}, meses={meses}"
     logger.info(msg_log)
     print(msg_log)
 
-    return {"sucesso": True, "plano": "PRO", "dias": dias}
+    return {"sucesso": True, "plano": "PRO", "meses": meses, "dias": 365 if meses == 12 else 30}
 
 
 

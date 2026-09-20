@@ -53,6 +53,8 @@ class AssinaturaStatusResposta(BaseModel):
     dias_trial_restantes: int = 0
     stripe_publishable_key: str = ""
     cancel_at_period_end: bool = False
+    gateway: Optional[str] = None
+    recorrente: bool = False
 
 
 class PortalClienteResposta(BaseModel):

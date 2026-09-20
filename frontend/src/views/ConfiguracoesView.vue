@@ -33,6 +33,7 @@ const abaAtiva = ref<AbaConfig>('MOTO')
 
 
 const avisoAssinatura = ref('')
+const mostrarRenovacaoPix = ref(false)
 
 // Estados para alteração de senha estando logado
 const senhaAtual = ref('')
@@ -1035,6 +1036,12 @@ onMounted(async () => {
                   Cancelamento Agendado
                 </span>
                 <span
+                  v-else-if="authStore.statusAssinatura?.gateway === 'infinitepay' || !authStore.statusAssinatura?.recorrente"
+                  class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-400 border border-emerald-500/30"
+                >
+                  Plano PRO Ativo (Pix / Pagamento Único)
+                </span>
+                <span
                   v-else
                   class="rounded-full bg-primary-container/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary-container border border-primary-container/30"
                 >
@@ -1045,7 +1052,7 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- Alerta visual caso o cancelamento tenha sido solicitado -->
+          <!-- Alerta visual caso o cancelamento tenha sido solicitado no Stripe -->
           <div
             v-if="authStore.statusAssinatura?.cancel_at_period_end"
             class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200/90 flex items-start gap-2.5"
@@ -1055,6 +1062,20 @@ onMounted(async () => {
               <strong class="text-amber-300 font-bold block mb-0.5">Assinatura cancelada no Stripe</strong>
               Seu cancelamento foi processado e nenhuma renovação futura será cobrada. Como este ciclo mensal já foi pago, seu acesso PRO continua liberado até
               <strong>{{ authStore.usuario?.plano_expira_em ? new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') : 'o fim do período' }}</strong>.
+            </div>
+          </div>
+
+          <!-- Alerta visual para quem pagou via InfinitePay / Pix (Sem renovação automática) -->
+          <div
+            v-else-if="authStore.statusAssinatura?.gateway === 'infinitepay' || !authStore.statusAssinatura?.recorrente"
+            class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200/90 flex items-start gap-2.5"
+          >
+            <span class="material-symbols-outlined text-emerald-400 text-lg shrink-0 mt-0.5">verified_user</span>
+            <div>
+              <strong class="text-emerald-300 font-bold block mb-0.5">Pagamento Avulso (Sem Renovação Automática)</strong>
+              Seu plano PRO foi ativado via InfinitePay / Pix e está liberado até
+              <strong>{{ authStore.usuario?.plano_expira_em ? new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') : 'o término da vigência' }}</strong>.
+              Como este pagamento é avulso, não há cobrança automática em cartão.
             </div>
           </div>
 
@@ -1069,13 +1090,23 @@ onMounted(async () => {
                   class="h-2 w-2 rounded-full"
                   :class="authStore.statusAssinatura?.cancel_at_period_end ? 'bg-amber-400' : 'bg-primary-container'"
                 ></span>
-                {{ authStore.statusAssinatura?.cancel_at_period_end ? 'Cancelada (Sem renovação)' : 'Ativa (Renovação automática)' }}
+                {{
+                  authStore.statusAssinatura?.cancel_at_period_end
+                    ? 'Cancelada (Sem renovação)'
+                    : (!authStore.statusAssinatura?.recorrente || authStore.statusAssinatura?.gateway === 'infinitepay')
+                    ? 'Ativa (Sem renovação automática)'
+                    : 'Ativa (Renovação automática)'
+                }}
               </p>
             </div>
 
             <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
               <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">
-                {{ authStore.statusAssinatura?.cancel_at_period_end ? 'Acesso Liberado Até' : 'Próxima Cobrança' }}
+                {{
+                  (authStore.statusAssinatura?.cancel_at_period_end || !authStore.statusAssinatura?.recorrente || authStore.statusAssinatura?.gateway === 'infinitepay')
+                    ? 'Acesso Liberado Até'
+                    : 'Próxima Cobrança'
+                }}
               </span>
               <p class="text-sm font-bold text-on-surface">
                 <template v-if="authStore.usuario?.plano_expira_em">
@@ -1091,8 +1122,8 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- Ação: Gerenciar no Portal Stripe (Customer Portal) -->
-          <div v-if="authStore.statusAssinatura?.stripe_subscription_id" class="pt-2">
+          <!-- Ação: Gerenciar no Portal Stripe APENAS se for assinatura recorrente Stripe -->
+          <div v-if="authStore.statusAssinatura?.recorrente && authStore.statusAssinatura?.stripe_subscription_id" class="pt-2">
             <button
               type="button"
               @click="gerenciarNoPortalStripe"
@@ -1111,6 +1142,26 @@ onMounted(async () => {
               </span>
             </button>
           </div>
+
+          <!-- Ação para quem pagou via InfinitePay / Pix: Estender / Renovar -->
+          <div v-else-if="!authStore.statusAssinatura?.recorrente || authStore.statusAssinatura?.gateway === 'infinitepay'" class="pt-2">
+            <button
+              type="button"
+              @click="mostrarRenovacaoPix = !mostrarRenovacaoPix"
+              class="inline-flex items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/40 transition-all cursor-pointer shadow-sm"
+            >
+              <span class="material-symbols-outlined text-base">{{ mostrarRenovacaoPix ? 'expand_less' : 'add_circle' }}</span>
+              <span>{{ mostrarRenovacaoPix ? 'Ocultar opções de pagamento' : 'Estender Acesso / Renovar via Pix' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Vitrine para estender / renovar via Pix/Cartão para quem já é PRO avulso -->
+        <div v-if="authStore.ehPro && !authStore.statusAssinatura?.em_trial && mostrarRenovacaoPix" class="space-y-4">
+          <OverlayAssinaturaPro
+            titulo="Adicionar Mais Dias ao Seu Plano PRO"
+            descricao="O novo período será somado aos dias que você já tem de acesso, sem perder nenhum dia!"
+          />
         </div>
 
         <!-- Se o Usuário estiver no Período de Teste Grátis (Trial) -->

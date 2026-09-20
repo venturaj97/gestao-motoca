@@ -91,15 +91,35 @@ def rota_status_assinatura(
     dias_trial_restantes = 0
     agora = datetime.now(timezone.utc)
     cancel_at_period_end = False
+    recorrente = False
+    gateway = None
 
-    sub_id = usuario.stripe_subscription_id if (usuario.stripe_subscription_id and usuario.stripe_subscription_id.startswith("sub_")) else None
-    if not sub_id and usuario.stripe_customer_id:
+    raw_sub = (usuario.stripe_subscription_id or "").strip()
+    is_infinitepay = "infinitepay" in raw_sub.lower()
+
+    if is_infinitepay:
+        gateway = "infinitepay"
+        recorrente = False
+        sub_id = None
+    elif raw_sub.startswith("sub_"):
+        gateway = "stripe"
+        recorrente = True
+        sub_id = raw_sub
+    else:
+        gateway = "stripe" if usuario.stripe_customer_id else None
+        recorrente = False
+        sub_id = None
+
+    # Se não for InfinitePay e não tem sub_id salvo, verifica se há assinatura ativa no Stripe
+    if not is_infinitepay and not sub_id and usuario.stripe_customer_id:
         try:
             import stripe as stripe_lib
             subs = stripe_lib.Subscription.list(customer=usuario.stripe_customer_id, limit=1)
             if subs and subs.data:
                 sub_id = subs.data[0].id
                 usuario.stripe_subscription_id = sub_id
+                gateway = "stripe"
+                recorrente = True
                 db.commit()
         except Exception:
             pass
@@ -110,12 +130,27 @@ def rota_status_assinatura(
             sub = stripe_lib.Subscription.retrieve(sub_id)
             if sub.get("cancel_at_period_end"):
                 cancel_at_period_end = True
+                recorrente = False
             if sub.get("status") in ("canceled", "unpaid", "incomplete_expired"):
                 desativar_plano_pro(db, usuario.id)
                 usuario.plano = "FREE"
                 usuario.stripe_subscription_id = None
+                sub_id = None
+                recorrente = False
         except Exception:
             pass
+
+    # Se for PRO avulso (InfinitePay ou Pix avulso) e a vigência expirou
+    if usuario.plano == "PRO" and not recorrente and usuario.plano_expira_em:
+        exp = usuario.plano_expira_em
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        if exp < agora:
+            desativar_plano_pro(db, usuario.id)
+            usuario.plano = "FREE"
+            usuario.stripe_subscription_id = None
+            is_infinitepay = False
+            gateway = None
 
     if usuario.plano == "FREE":
         if usuario.plano_expira_em:
@@ -138,11 +173,13 @@ def rota_status_assinatura(
     return AssinaturaStatusResposta(
         plano=usuario.plano,
         plano_expira_em=usuario.plano_expira_em,
-        stripe_subscription_id=usuario.stripe_subscription_id,
+        stripe_subscription_id=sub_id,
         em_trial=em_trial,
         dias_trial_restantes=dias_trial_restantes,
         stripe_publishable_key=settings.stripe_publishable_key,
         cancel_at_period_end=cancel_at_period_end,
+        gateway=gateway,
+        recorrente=recorrente,
     )
 
 
@@ -151,10 +188,11 @@ def rota_cancelar_assinatura(
     usuario: Usuario = Depends(get_usuario_logado),
 ):
     """Cancela a assinatura PRO (encerra ao final do periodo pago)."""
-    if not usuario.stripe_subscription_id:
-        raise HTTPException(status_code=400, detail="Nenhuma assinatura ativa")
+    raw_sub = (usuario.stripe_subscription_id or "").strip()
+    if not raw_sub or not raw_sub.startswith("sub_"):
+        raise HTTPException(status_code=400, detail="Nenhuma assinatura ativa no Stripe")
 
-    cancelar_assinatura_stripe(usuario.stripe_subscription_id)
+    cancelar_assinatura_stripe(raw_sub)
     return {"mensagem": "Assinatura sera cancelada ao final do periodo atual."}
 
 
@@ -165,6 +203,13 @@ def rota_criar_portal_cliente(
     usuario: Usuario = Depends(get_usuario_logado),
 ):
     """Cria uma sessão do Stripe Customer Portal para o usuário gerenciar ou cancelar sua assinatura."""
+    raw_sub = (usuario.stripe_subscription_id or "").strip()
+    if "infinitepay" in raw_sub.lower():
+        raise HTTPException(
+            status_code=400,
+            detail="Sua assinatura foi ativada via InfinitePay (Pix) e não possui gerenciamento no Stripe."
+        )
+
     origin_header = request.headers.get("origin") or request.headers.get("referer")
     request_origin = None
     if origin_header:
@@ -271,11 +316,9 @@ async def rota_stripe_webhook(
                     usuario_id = None
 
             if usuario_id:
-                from datetime import timedelta
                 price_id = metadata.get("price_id")
-                dias = 365 if price_id == settings.stripe_price_anual else 30
-                expira_em_ts = int((datetime.now(timezone.utc) + timedelta(days=dias)).timestamp())
-                ativar_plano_pro(db, usuario_id, None, expira_em_ts)
+                meses = 12 if price_id == settings.stripe_price_anual else 1
+                ativar_plano_pro(db, usuario_id, None, meses=meses)
 
     elif event_type == "invoice.payment_succeeded":
         subscription_id = data_obj.get("subscription")
