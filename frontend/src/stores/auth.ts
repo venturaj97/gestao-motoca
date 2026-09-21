@@ -26,6 +26,7 @@ export const useAuthStore = defineStore('auth', () => {
       refreshToken.value = novoRefreshToken
       localStorage.setItem('refresh_token', novoRefreshToken)
     }
+    localStorage.removeItem('gm_filtro_periodo')
   }
 
   function logout() {
@@ -36,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
     localStorage.removeItem('gm_pulou_vincular_moto')
+    localStorage.removeItem('gm_filtro_periodo')
   }
 
   async function carregarUsuario() {

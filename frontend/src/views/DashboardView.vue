@@ -244,7 +244,7 @@ onMounted(async () => {
     await motoStore.carregarMotos()
   }
   carregarTelemetriaMoto()
-  periodoStore.inicializar()
+  periodoStore.resetarParaMes()
   await carregar()
   verificarLancamentosConta()
 })
@@ -419,13 +419,11 @@ onMounted(async () => {
                 <AppDateInput
                   :model-value="dataInicio"
                   tone="system"
-                  :disable-future="true"
                   @update:model-value="aoAlterarDataInicio"
                 />
                 <AppDateInput
                   :model-value="dataFim"
                   tone="system"
-                  :disable-future="true"
                   :min="dataInicio || undefined"
                   @update:model-value="aoAlterarDataFim"
                 />

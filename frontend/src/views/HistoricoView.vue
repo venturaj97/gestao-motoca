@@ -736,13 +736,11 @@ onMounted(async () => {
             <AppDateInput
               :model-value="dataInicio"
               tone="system"
-              :disable-future="true"
               @update:model-value="aoAlterarDataInicio"
             />
             <AppDateInput
               :model-value="dataFim"
               tone="system"
-              :disable-future="true"
               :min="dataInicio || undefined"
               @update:model-value="aoAlterarDataFim"
             />

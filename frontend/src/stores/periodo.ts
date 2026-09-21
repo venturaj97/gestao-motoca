@@ -45,7 +45,7 @@ export function obterFimMesAtual(): Date {
 }
 
 export const usePeriodoStore = defineStore('periodo', () => {
-  const modoPeriodo = ref<ModoPeriodo>('HOJE')
+  const modoPeriodo = ref<ModoPeriodo>('MES')
   const dataInicio = ref<string>('')
   const dataFim = ref<string>('')
   const inicializado = ref<boolean>(false)
@@ -79,16 +79,14 @@ export const usePeriodoStore = defineStore('periodo', () => {
 
     if (modo === 'SEMANA') {
       dataInicio.value = formatarDataIso(obterInicioSemanaAtual())
-      const fimSemana = obterFimSemanaAtual()
-      dataFim.value = formatarDataIso(fimSemana > hoje ? hoje : fimSemana)
+      dataFim.value = formatarDataIso(obterFimSemanaAtual())
       salvar()
       return
     }
 
-    // MES
+    // MES: Período mensal completo (1º dia ao último dia do mês corrente)
     dataInicio.value = formatarDataIso(obterInicioMesAtual())
-    const fimMes = obterFimMesAtual()
-    dataFim.value = formatarDataIso(fimMes > hoje ? hoje : fimMes)
+    dataFim.value = formatarDataIso(obterFimMesAtual())
     salvar()
   }
 
@@ -118,6 +116,11 @@ export const usePeriodoStore = defineStore('periodo', () => {
     dataFim.value = fim
     modoPeriodo.value = 'PERSONALIZADO'
     salvar()
+  }
+
+  function resetarParaMes(): void {
+    aplicarPeriodoRapido('MES')
+    inicializado.value = true
   }
 
   function inicializar(): void {
@@ -150,7 +153,7 @@ export const usePeriodoStore = defineStore('periodo', () => {
       // Fallback em caso de parsing inválido
     }
 
-    aplicarPeriodoRapido('HOJE')
+    aplicarPeriodoRapido('MES')
     inicializado.value = true
   }
 
@@ -183,6 +186,7 @@ export const usePeriodoStore = defineStore('periodo', () => {
     definirDataInicio,
     definirDataFim,
     definirPeriodoPersonalizado,
+    resetarParaMes,
     inicializar,
   }
 })
