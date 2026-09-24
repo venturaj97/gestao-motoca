@@ -19,7 +19,7 @@ function voltar() {
     <ThemeToggle />
 
     <!-- Header Fixo / Top Bar -->
-    <header class="sticky top-0 z-20 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant/50 px-4 py-3 sm:px-6">
+    <header class="sticky top-0 z-20 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant/50 px-4 py-3 sm:px-6 pr-16">
       <div class="max-w-4xl mx-auto flex items-center justify-between">
         <button
           type="button"

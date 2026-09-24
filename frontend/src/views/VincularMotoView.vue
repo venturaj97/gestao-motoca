@@ -214,7 +214,7 @@ function pular() {
       </span>
     </header>
 
-    <main class="flex-grow flex flex-col items-center px-6 pt-8 pb-24 max-w-md mx-auto w-full">
+    <main class="flex-grow flex flex-col items-center px-6 pt-4 sm:pt-8 pb-12 sm:pb-24 max-w-md mx-auto w-full">
 
       <!-- ══════════════════════════════════════════
            ETAPA 1 — Digitar placa
@@ -222,23 +222,23 @@ function pular() {
       <template v-if="etapa === 'digitar'">
 
         <!-- Header -->
-        <div class="w-full mb-10">
-          <div class="flex items-center gap-2 mb-3">
+        <div class="w-full mb-4 sm:mb-8">
+          <div class="flex items-center gap-2 mb-2">
             <div class="h-[3px] w-8 bg-primary-container"></div>
             <span class="font-label text-[10px] font-bold tracking-[0.25em] text-primary-container uppercase">
               SISTEMA DE REGISTRO
             </span>
           </div>
-          <h1 class="font-headline text-5xl font-extrabold tracking-tighter leading-none mb-3">
-            VINCULAR<br/>MOTO
+          <h1 class="font-headline text-3xl sm:text-5xl font-extrabold tracking-tighter leading-tight sm:leading-none mb-2">
+            VINCULAR MOTO
           </h1>
-          <p class="text-on-surface-variant text-sm leading-relaxed max-w-[85%]">
+          <p class="text-on-surface-variant text-xs sm:text-sm leading-relaxed max-w-[90%]">
             Insira a placa Mercosul ou modelo antigo para sincronizar os dados do veículo.
           </p>
         </div>
 
         <!-- Placa input estilo Mercosul -->
-        <div class="w-full space-y-6">
+        <div class="w-full space-y-4 sm:space-y-6">
           <div class="relative group">
             <!-- Cantos decorativos táticos -->
             <div class="absolute -top-3 -left-3 w-5 h-5 border-t-2 border-l-2 border-primary-container opacity-40"></div>
@@ -270,7 +270,7 @@ function pular() {
                 </div>
 
                 <!-- Input da placa -->
-                <div class="py-4 px-2 flex items-center justify-center">
+                <div class="py-2.5 sm:py-4 px-2 flex items-center justify-center">
                   <input
                     type="text"
                     :value="placaFormatada"
@@ -280,9 +280,9 @@ function pular() {
                     autocorrect="off"
                     spellcheck="false"
                     inputmode="text"
-                    class="w-full bg-transparent border-none text-center font-headline text-6xl
+                    class="w-full bg-transparent border-none text-center font-headline text-4xl sm:text-6xl
                            font-bold text-black tracking-tighter focus:ring-0 focus:outline-none
-                           uppercase placeholder:text-zinc-300 placeholder:text-3xl"
+                           uppercase placeholder:text-zinc-300 placeholder:text-2xl sm:placeholder:text-3xl"
                     @input="handleInput"
                     @keydown="handleKeydown"
                     @keyup.enter="consultar"
@@ -303,34 +303,34 @@ function pular() {
             </div>
 
             <!-- Exemplos decorativos de placa (não clicáveis) -->
-            <div class="mt-5">
-              <p class="font-label text-[9px] tracking-[0.2em] text-on-surface-variant uppercase mb-3">
+            <div class="mt-3 sm:mt-5">
+              <p class="font-label text-[9px] tracking-[0.2em] text-on-surface-variant uppercase mb-2">
                 FORMATOS DE PLACA ACEITOS
               </p>
-              <div class="flex gap-3">
+              <div class="flex gap-2 sm:gap-3">
 
                 <!-- Placa Mercosul -->
-                <div class="flex-1 flex flex-col items-center gap-1.5">
+                <div class="flex-1 flex flex-col items-center gap-1">
                   <div class="w-full bg-[#d4d4d4] p-1 shadow-inner">
                     <div class="bg-white border-[2px] border-black">
-                      <div class="bg-[#003399] h-5 flex items-center justify-between px-2">
+                      <div class="bg-[#003399] h-4 sm:h-5 flex items-center justify-between px-1.5 sm:px-2">
                         <div class="flex items-center gap-0.5">
                           <div class="w-2 h-1.5 bg-green-500 opacity-80 rounded-sm"></div>
                           <div class="w-2 h-1.5 bg-yellow-400 opacity-80 rounded-sm"></div>
                         </div>
-                        <span class="text-white font-headline font-bold text-[7px] tracking-widest">BRASIL</span>
-                        <div class="w-4"></div>
+                        <span class="text-white font-headline font-bold text-[6px] sm:text-[7px] tracking-widest">BRASIL</span>
+                        <div class="w-3 sm:w-4"></div>
                       </div>
-                      <div class="py-1.5 px-1 text-center">
-                        <span class="font-headline font-black text-black tracking-tighter text-xl">
+                      <div class="py-1 px-1 text-center">
+                        <span class="font-headline font-black text-black tracking-tighter text-base sm:text-xl">
                           KVU8F92
                         </span>
                       </div>
                     </div>
                   </div>
                   <div class="flex items-center gap-1">
-                    <div class="h-[2px] w-3 bg-primary-container"></div>
-                    <span class="font-label text-[9px] tracking-widest text-primary-container uppercase font-bold">MERCOSUL</span>
+                    <div class="h-[2px] w-2 sm:w-3 bg-primary-container"></div>
+                    <span class="font-label text-[8px] sm:text-[9px] tracking-widest text-primary-container uppercase font-bold">MERCOSUL</span>
                   </div>
                   <p class="font-label text-[8px] text-on-surface-variant text-center">4 letras · 3 números</p>
                 </div>
@@ -341,22 +341,22 @@ function pular() {
                 </div>
 
                 <!-- Placa Antiga -->
-                <div class="flex-1 flex flex-col items-center gap-1.5">
+                <div class="flex-1 flex flex-col items-center gap-1">
                   <div class="w-full bg-[#d4d4d4] p-1 shadow-inner">
                     <div class="bg-white border-[2px] border-black">
-                      <div class="bg-[#e0e0e0] h-5 flex items-center justify-center border-b border-zinc-300">
-                        <span class="font-headline font-bold text-black text-[7px] tracking-widest">RJ · RIO DE JANEIRO</span>
+                      <div class="bg-[#e0e0e0] h-4 sm:h-5 flex items-center justify-center border-b border-zinc-300">
+                        <span class="font-headline font-bold text-black text-[6px] sm:text-[7px] tracking-widest">RJ · RIO DE JANEIRO</span>
                       </div>
-                      <div class="py-1.5 px-1 text-center">
-                        <span class="font-headline font-black text-black tracking-tighter text-xl">
+                      <div class="py-1 px-1 text-center">
+                        <span class="font-headline font-black text-black tracking-tighter text-base sm:text-xl">
                           KVU·8592
                         </span>
                       </div>
                     </div>
                   </div>
                   <div class="flex items-center gap-1">
-                    <div class="h-[2px] w-3 bg-on-surface-variant"></div>
-                    <span class="font-label text-[9px] tracking-widest text-on-surface-variant uppercase font-bold">ANTIGO</span>
+                    <div class="h-[2px] w-2 sm:w-3 bg-on-surface-variant"></div>
+                    <span class="font-label text-[8px] sm:text-[9px] tracking-widest text-on-surface-variant uppercase font-bold">ANTIGO</span>
                   </div>
                   <p class="font-label text-[8px] text-on-surface-variant text-center">3 letras · 4 números</p>
                 </div>
@@ -374,36 +374,36 @@ function pular() {
           <!-- Botão consultar -->
           <button
             :disabled="!placaValida || carregando"
-            class="w-full h-16 bg-primary-container text-on-primary-fixed font-headline font-black
+            class="w-full h-13 sm:h-16 bg-primary-container text-on-primary-fixed font-headline font-black
                    text-base tracking-widest uppercase flex items-center justify-center gap-3
                    transition-all active:scale-[0.98] active:brightness-110
-                   disabled:opacity-40 disabled:cursor-not-allowed"
+                   disabled:opacity-40 disabled:cursor-not-allowed shadow-md"
             @click="consultar"
           >
-            <span v-if="carregando" class="material-symbols-outlined animate-spin">refresh</span>
+            <span v-if="carregando" class="material-symbols-outlined animate-spin text-lg">refresh</span>
             <template v-else>
-              <span class="material-symbols-outlined">search</span>
+              <span class="material-symbols-outlined text-lg">search</span>
               CONSULTAR PLACA
             </template>
           </button>
 
-          <!-- Links secundários -->
-          <div class="flex flex-col gap-5 items-center pt-2">
+          <!-- Ações secundárias -->
+          <div class="flex flex-col items-center gap-3 pt-1">
             <button
-              class="font-label text-[11px] font-bold tracking-widest text-primary hover:text-primary-container
-                     uppercase border-b border-primary/30 pb-0.5 transition-colors"
+              class="font-headline font-bold text-primary-container hover:text-primary text-xs tracking-widest uppercase underline underline-offset-4 py-1"
               @click="router.push({ name: 'cadastrar-moto' })"
             >
-              Cadastrar manualmente
+              CADASTRAR MANUALMENTE
             </button>
             <button
-              class="font-label text-[11px] font-bold tracking-widest text-on-surface-variant
-                     hover:text-on-surface uppercase transition-colors"
+              class="font-label text-xs tracking-widest text-on-surface-variant hover:text-on-surface uppercase flex items-center gap-1 py-1"
               @click="pular"
             >
-              Pular por enquanto →
+              PULAR POR ENQUANTO
+              <span class="material-symbols-outlined text-xs">arrow_forward</span>
             </button>
           </div>
+
         </div>
 
         <!-- Rodapé técnico decorativo -->

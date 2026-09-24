@@ -176,4 +176,22 @@ router.afterEach(() => {
   }
 })
 
+// Tratamento de novos deploys (ChunkLoadError / 404 de módulo dinâmico)
+router.onError((error, to) => {
+  const msg = error?.message || ''
+  const isChunkError =
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    error?.name === 'ChunkLoadError'
+
+  if (isChunkError && to?.fullPath) {
+    const reloadKey = `gm_chunk_retry_${to.fullPath}`
+    const alreadyRetried = sessionStorage.getItem(reloadKey)
+    if (!alreadyRetried) {
+      sessionStorage.setItem(reloadKey, 'true')
+      window.location.href = to.fullPath
+    }
+  }
+})
+
 export default router

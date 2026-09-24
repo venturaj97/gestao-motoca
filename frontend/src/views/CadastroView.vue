@@ -78,15 +78,15 @@ async function handleCadastro() {
       <div class="absolute bottom-[-10%] right-[-10%] w-[30%] h-[30%] bg-secondary-container blur-[100px]"></div>
     </div>
 
-    <main class="flex-grow flex items-center justify-center p-6 sm:p-12 z-10">
+    <main class="flex-grow flex items-center justify-center px-6 pt-6 pb-12 sm:p-12 z-10">
       <div class="w-full max-w-md">
 
         <!-- Header -->
-        <div class="mb-12">
+        <div class="mb-6 sm:mb-10">
           <h2 class="font-headline font-black text-primary-container text-xs tracking-[0.3em] mb-2 uppercase">
             SISTEMA OPERACIONAL
           </h2>
-          <h1 class="font-headline font-bold text-5xl sm:text-6xl text-on-background leading-none tracking-tighter">
+          <h1 class="font-headline font-bold text-4xl sm:text-6xl text-on-background leading-none tracking-tighter">
             NOVA CONTA
           </h1>
         </div>
@@ -98,7 +98,7 @@ async function handleCadastro() {
 
         <template v-else>
           <!-- Google Sign-In Oficial -->
-          <div class="mb-6 flex flex-col items-center">
+          <div class="mb-5 flex flex-col items-center">
             <GoogleSignInButton
               button-text="signup_with"
               @erro="(msg) => { erro = msg }"
@@ -106,17 +106,17 @@ async function handleCadastro() {
           </div>
 
           <!-- Divisor Tático OU -->
-          <div class="relative flex py-2 items-center mb-6">
+          <div class="relative flex py-2 items-center mb-5">
             <div class="flex-grow border-t border-outline-variant/30"></div>
             <span class="flex-shrink mx-4 text-outline font-label text-[10px] tracking-[0.2em] uppercase">OU COM E-MAIL</span>
             <div class="flex-grow border-t border-outline-variant/30"></div>
           </div>
 
           <!-- Formulário -->
-          <form novalidate class="space-y-6" @submit.prevent="handleCadastro">
+          <form novalidate class="space-y-4 sm:space-y-6" @submit.prevent="handleCadastro">
 
           <!-- Nome -->
-          <div class="space-y-2">
+          <div class="space-y-1.5 sm:space-y-2">
             <label class="font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant uppercase">
               NOME COMPLETO
             </label>
@@ -125,7 +125,7 @@ async function handleCadastro() {
                 v-model="nome"
                 type="text"
                 placeholder="INSIRA SEU NOME"
-                class="w-full h-16 bg-surface-container-lowest border-0 border-b-2 border-outline-variant
+                class="w-full h-14 sm:h-16 bg-surface-container-lowest border-0 border-b-2 border-outline-variant
                        focus:border-primary-container focus:outline-none focus:ring-0
                        text-on-surface font-headline font-medium tracking-wide placeholder:text-outline
                        transition-all px-4"
@@ -137,7 +137,7 @@ async function handleCadastro() {
           </div>
 
           <!-- Email -->
-          <div class="space-y-2">
+          <div class="space-y-1.5 sm:space-y-2">
             <label class="font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant uppercase">
               E-MAIL OPERACIONAL
             </label>
@@ -147,7 +147,7 @@ async function handleCadastro() {
                 type="email"
                 placeholder="ENDEREÇO DE ACESSO"
                 autocomplete="email"
-                class="w-full h-16 bg-surface-container-lowest border-0 border-b-2 border-outline-variant
+                class="w-full h-14 sm:h-16 bg-surface-container-lowest border-0 border-b-2 border-outline-variant
                        focus:border-primary-container focus:outline-none focus:ring-0
                        text-on-surface font-headline font-medium tracking-wide placeholder:text-outline
                        transition-all px-4"
@@ -159,7 +159,7 @@ async function handleCadastro() {
           </div>
 
           <!-- Senha -->
-          <div class="space-y-2">
+          <div class="space-y-1.5 sm:space-y-2">
             <label class="font-label text-[10px] font-bold tracking-[0.2em] text-on-surface-variant uppercase">
               CHAVE DE ACESSO
             </label>
@@ -169,7 +169,7 @@ async function handleCadastro() {
                 :type="mostrarSenha ? 'text' : 'password'"
                 placeholder="••••••••"
                 autocomplete="new-password"
-                class="w-full h-16 bg-surface-container-lowest border-0 border-b-2 border-outline-variant
+                class="w-full h-14 sm:h-16 bg-surface-container-lowest border-0 border-b-2 border-outline-variant
                        focus:border-primary-container focus:outline-none focus:ring-0
                        text-on-surface font-headline font-medium tracking-wide placeholder:text-outline
                        transition-all px-4 pr-12"
@@ -194,7 +194,7 @@ async function handleCadastro() {
           </div>
 
           <!-- Termos e LGPD -->
-          <p class="font-label text-[11px] text-on-surface-variant text-center leading-relaxed pt-2">
+          <p class="font-label text-[11px] text-on-surface-variant text-center leading-relaxed pt-1">
             Ao criar sua conta, você concorda com nossos
             <router-link to="/termos" target="_blank" class="text-primary-container font-bold underline">Termos de Uso</router-link>
             e
@@ -202,13 +202,13 @@ async function handleCadastro() {
           </p>
 
           <!-- Submit -->
-          <div class="pt-4">
+          <div class="pt-3">
             <button
               type="submit"
               :disabled="carregando"
-              class="w-full h-20 bg-tactical-gradient text-on-primary-fixed font-headline font-black
-                     text-xl tracking-widest uppercase flex items-center justify-center gap-4
-                     active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+              class="w-full h-14 sm:h-16 bg-tactical-gradient text-on-primary-fixed font-headline font-black
+                     text-lg sm:text-xl tracking-widest uppercase flex items-center justify-center gap-4
+                     active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
             >
               <span v-if="carregando" class="material-symbols-outlined animate-spin">refresh</span>
               <template v-else>
@@ -221,7 +221,7 @@ async function handleCadastro() {
         </template>
 
         <!-- Link para login -->
-        <div class="mt-8 flex items-center justify-between py-6 border-t border-outline-variant/20">
+        <div class="mt-6 flex items-center justify-between py-4 border-t border-outline-variant/20">
           <p class="font-label text-[11px] tracking-widest text-on-surface-variant uppercase">
             Já tem conta?
           </p>
@@ -244,7 +244,7 @@ async function handleCadastro() {
       <div class="flex items-center gap-4">
         <div class="w-2 h-2 bg-primary-container animate-pulse rounded-full"></div>
         <span class="text-[9px] font-label font-bold tracking-widest text-outline uppercase">
-          SERVIDOR ATIVO: LOCAL
+          STATUS REDE: ONLINE
         </span>
       </div>
       <span class="text-[9px] font-label font-bold tracking-widest text-outline uppercase">v1.0.0</span>
