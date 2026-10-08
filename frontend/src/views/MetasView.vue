@@ -133,6 +133,10 @@ function formatarInputMoeda(val: string): string {
 
 // ── Carregar dados ───────────────────────────────────────────
 async function carregar() {
+  if (!authStore.ehPro) {
+    carregando.value = false
+    return
+  }
   carregando.value = true
   erroCarregar.value = ''
   try {
@@ -153,6 +157,7 @@ async function carregar() {
 
 // ── Handlers: META ───────────────────────────────────────────
 function abrirCriarMeta() {
+  if (!authStore.ehPro) return
   modalMetaModoEdicao.value = false
   modalMetaId.value = null
   modalMetaNome.value = ''
@@ -215,6 +220,7 @@ async function salvarMeta() {
 
 // ── Handlers: COFRE ──────────────────────────────────────────
 function abrirCriarCofre() {
+  if (!authStore.ehPro) return
   modalCofreModoEdicao.value = false
   modalCofreId.value = null
   modalCofreNome.value = ''
@@ -373,7 +379,7 @@ onMounted(carregar)
           <h2 class="font-headline font-extrabold text-4xl tracking-tighter uppercase leading-none">METAS & COFRES</h2>
           <p class="font-label text-[9px] font-bold tracking-widest text-on-surface-variant uppercase mt-1">Controle de ritmo e reservas da moto</p>
         </div>
-        <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex">
+        <div v-if="authStore.ehPro" class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex">
           <button
             class="h-11 px-3 sm:px-5 bg-surface-container-high border border-outline font-label text-[10px] font-bold tracking-widest uppercase flex items-center justify-center gap-1.5 hover:bg-surface-bright transition-all text-on-surface w-full sm:w-auto"
             @click="abrirCriarCofre"
