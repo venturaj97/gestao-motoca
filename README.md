@@ -95,6 +95,8 @@ pytest -v
 ## Autor
 
 **João Victor Ventura**  
-- Produto: [gestaomotoca.com.br](https://gestaomotoca.com.br)  
+- LinkedIn: [linkedin.com/in/joaoventura97](https://linkedin.com/in/joaoventura97)  
 - GitHub: [@venturaj97](https://github.com/venturaj97)  
-- Contato: [contato@gestaomotoca.com.br](mailto:contato@gestaomotoca.com.br)
+- WhatsApp / Telefone: [+55 (21) 98011-5136](https://wa.me/5521980115136)  
+- E-mail: [contato@gestaomotoca.com.br](mailto:contato@gestaomotoca.com.br)  
+- Projeto: [gestaomotoca.com.br](https://gestaomotoca.com.br)
