@@ -42,14 +42,23 @@ def criar_checkout_session(db: Session, usuario: Usuario, price_id: str, origin:
     except Exception:
         pass
 
+    is_live_key = settings.stripe_secret_key.startswith("sk_live_")
+    is_http = base_url.startswith("http://") and not base_url.startswith("https://")
+    usar_hosted = is_http and is_live_key
+
     params = {
         "customer": customer_id,
-        "ui_mode": "embedded" if is_recurring else "embedded_page",
+        "ui_mode": "hosted" if usar_hosted else "embedded",
         "mode": "subscription" if is_recurring else "payment",
         "line_items": [{"price": price_id, "quantity": 1}],
-        "return_url": f"{base_url}/plano?assinatura=sucesso&session_id={{CHECKOUT_SESSION_ID}}",
         "allow_promotion_codes": True,
     }
+
+    if usar_hosted:
+        params["success_url"] = f"{base_url}/plano?assinatura=sucesso&session_id={{CHECKOUT_SESSION_ID}}"
+        params["cancel_url"] = f"{base_url}/plano?assinatura=cancelada"
+    else:
+        params["return_url"] = f"{base_url}/plano?assinatura=sucesso&session_id={{CHECKOUT_SESSION_ID}}"
 
     if is_recurring:
         params["subscription_data"] = {"metadata": {"usuario_id": str(usuario.id)}}

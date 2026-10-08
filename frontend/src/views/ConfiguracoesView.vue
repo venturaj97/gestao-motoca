@@ -1087,7 +1087,7 @@ onMounted(async () => {
             <span class="material-symbols-outlined text-emerald-400 text-lg shrink-0 mt-0.5">verified_user</span>
             <div>
               <strong class="text-emerald-300 font-bold block mb-0.5">Pagamento Avulso (Sem Renovação Automática)</strong>
-              Seu plano PRO foi ativado via InfinitePay / Pix e está liberado até
+              Seu plano PRO foi ativado via Pix e está liberado até
               <strong>{{ authStore.usuario?.plano_expira_em ? new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') : 'o término da vigência' }}</strong>.
               Como este pagamento é avulso, não há cobrança automática em cartão.
             </div>

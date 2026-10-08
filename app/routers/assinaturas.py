@@ -62,6 +62,7 @@ def rota_criar_checkout(
         settings.stripe_price_mensal,
         settings.stripe_price_anual,
         settings.stripe_price_pix_avulso,
+        settings.stripe_price_pix_avulso_anual,
     ]
     prices_validos = [p for p in prices_validos if p]
     if dados.price_id not in prices_validos:
@@ -246,24 +247,27 @@ def rota_criar_checkout_infinitepay(
 
 @router.get("/precos")
 def rota_listar_precos():
-    """Retorna os IDs de preço e links de checkout para o frontend."""
-    pix_price = settings.stripe_price_pix_avulso or settings.stripe_price_mensal
+    """Retorna os IDs de preço e dados de checkout para o frontend."""
+    pix_mensal_price = settings.stripe_price_pix_avulso or settings.stripe_price_mensal
+    pix_anual_price = settings.stripe_price_pix_avulso_anual or settings.stripe_price_anual
     return {
         "mensal": {
             "price_id": settings.stripe_price_mensal,
-            "valor": "R$ 9,90/mês",
+            "valor": "R$ 14,90/mês",
         },
         "anual": {
             "price_id": settings.stripe_price_anual,
-            "valor": "R$ 89,90/ano (~R$ 7,49/mês)",
+            "valor": "R$ 119,90/ano (~R$ 9,99/mês)",
         },
-        "pix_avulso": {
-            "price_id": pix_price,
-            "valor": "R$ 9,99 (30 dias via Pix)",
+        "pix_mensal": {
+            "price_id": pix_mensal_price,
+            "valor": "R$ 14,90 (30 dias via Pix)",
+        },
+        "pix_anual": {
+            "price_id": pix_anual_price,
+            "valor": "R$ 119,90 (1 ano via Pix)",
         },
         "stripe_publishable_key": settings.stripe_publishable_key,
-        "infinitepay_checkout_url": settings.infinitepay_checkout_url,
-        "infinitepay_handle": settings.infinitepay_handle,
     }
 
 
@@ -302,7 +306,7 @@ async def rota_stripe_webhook(
             if usuario_id:
                 ativar_plano_pro(db, usuario_id, subscription_id, sub["current_period_end"])
         else:
-            # Pagamento Avulso (Pix, PicPay, Cartão Avulso)
+            # Pagamento Avulso (Pix ou Cartão Avulso)
             metadata = data_obj.get("metadata", {})
             usuario_id = metadata.get("usuario_id")
             if not usuario_id:
@@ -319,15 +323,18 @@ async def rota_stripe_webhook(
             if usuario_id:
                 session_id = data_obj.get("id") or f"stripe_session_{usuario_id}"
                 price_id = metadata.get("price_id")
-                meses = 12 if price_id == settings.stripe_price_anual else 1
+                amount_total = data_obj.get("amount_total") or 0
+                is_anual = (
+                    price_id in (settings.stripe_price_anual, settings.stripe_price_pix_avulso_anual)
+                    or amount_total >= 10000
+                )
+                meses = 12 if is_anual else 1
                 registrar_e_ativar_transacao_se_inedita(
                     db,
                     usuario_id=usuario_id,
                     tx_id=session_id,
                     gateway="stripe",
                     meses=meses,
-                    valor=float(data_obj.get("amount_total", 0)) / 100.0 if data_obj.get("amount_total") else None,
-                    metodo="checkout_avulso",
                 )
 
     elif event_type == "invoice.payment_succeeded":

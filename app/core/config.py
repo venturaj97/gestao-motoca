@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     stripe_price_mensal: str = Field(default="", validation_alias="STRIPE_PRICE_MENSAL")
     stripe_price_anual: str = Field(default="", validation_alias="STRIPE_PRICE_ANUAL")
     stripe_price_pix_avulso: str = Field(default="", validation_alias="STRIPE_PRICE_PIX_AVULSO")
+    stripe_price_pix_avulso_anual: str = Field(default="", validation_alias="STRIPE_PRICE_PIX_AVULSO_ANUAL")
     stripe_payment_method_configuration: str = Field(default="", validation_alias="STRIPE_PAYMENT_METHOD_CONFIGURATION")
     # ── InfinitePay ──
     infinitepay_handle: str = Field(default="joao-victor-ventura97", validation_alias="INFINITEPAY_HANDLE")

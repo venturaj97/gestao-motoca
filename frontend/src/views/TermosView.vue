@@ -87,7 +87,7 @@ function voltar() {
             A plataforma disponibiliza um <strong>Plano Gratuito</strong> (com recursos essenciais de lançamento e controle) e o <strong>Plano PRO</strong> (com relatórios avançados de inteligência financeira, comparativos de faturamento e metas expandidas).
           </p>
           <div class="bg-surface-container-low p-4 rounded-xl border border-outline-variant/40 space-y-2 text-sm text-on-surface-variant">
-            <p><strong>• Processamento de Pagamentos:</strong> Os pagamentos do Plano PRO são processados por gateways de pagamento seguros e homologados (como InfinitePay, Stripe e Mercado Pago). O Gestão Motoca não armazena números de cartões de crédito em seus servidores.</p>
+            <p><strong>• Processamento de Pagamentos:</strong> Os pagamentos do Plano PRO são processados de forma segura e criptografada pela Stripe (PCI-DSS nível 1). O Gestão Motoca não armazena números de cartões de crédito em seus servidores.</p>
             <p><strong>• Cancelamento sem Multa:</strong> A assinatura pode ser cancelada a qualquer momento diretamente pelo painel do usuário, sem incidência de taxa rescisória ou fidelidade forçada. Ao cancelar, o acesso PRO permanece ativo até o fim do período já faturado.</p>
             <p><strong>• Direito de Arrependimento:</strong> Em conformidade com o artigo 49 do Código de Defesa do Consumidor (CDC), o usuário poderá solicitar o reembolso integral da sua primeira contratação do Plano PRO em até 7 (sete) dias corridos após a confirmação do pagamento, mediante solicitação ao suporte.</p>
           </div>

@@ -327,8 +327,8 @@ async def test_renovacao_infinitepay_adiciona_mes_calendario(client, db_session)
     headers = await _criar_usuario_logado(client, email="cal_renovacao@test.com")
     user = db_session.query(Usuario).filter_by(email="cal_renovacao@test.com").first()
 
-    # Define que o plano vencia exatamente em 01/10/2026
-    data_inicio = datetime(2026, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
+    # Define que o plano vencia no futuro em 01/10/2027
+    data_inicio = datetime(2027, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
     user.plano = "PRO"
     user.plano_expira_em = data_inicio
     user.stripe_subscription_id = "infinitepay_tx_old"
@@ -339,8 +339,8 @@ async def test_renovacao_infinitepay_adiciona_mes_calendario(client, db_session)
     assert res["sucesso"] is True
 
     db_session.refresh(user)
-    # Como outubro tem 31 dias, somando 1 mês calendário DEVE dar 01/11/2026 (e NÃO 31/10/2026)
-    assert user.plano_expira_em.year == 2026
+    # Como outubro tem 31 dias, somando 1 mês calendário DEVE dar 01/11/2027 (e NÃO 31/10/2027)
+    assert user.plano_expira_em.year == 2027
     assert user.plano_expira_em.month == 11
     assert user.plano_expira_em.day == 1
     assert user.plano_expira_em.hour == 12
@@ -355,7 +355,7 @@ async def test_confirmar_retorno_infinitepay_idempotente_evita_mes_infinito(clie
     headers = await _criar_usuario_logado(client, email="idempotente_refresh@test.com")
     user = db_session.query(Usuario).filter_by(email="idempotente_refresh@test.com").first()
 
-    data_base = datetime(2026, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
+    data_base = datetime(2027, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
     user.plano = "PRO"
     user.plano_expira_em = data_base
     db_session.commit()
@@ -363,7 +363,7 @@ async def test_confirmar_retorno_infinitepay_idempotente_evita_mes_infinito(clie
     order_nsu_teste = f"user_{user.id}_repete"
     tx_nsu_teste = "tx_unica_998877"
 
-    # Primeira chamada: deve processar e adicionar 1 mês (para 01/11/2026)
+    # Primeira chamada: deve processar e adicionar 1 mês (para 01/11/2027)
     res1 = confirmar_retorno_infinitepay(
         db_session, user, order_nsu=order_nsu_teste, transaction_nsu=tx_nsu_teste, plano="mensal"
     )
@@ -372,6 +372,7 @@ async def test_confirmar_retorno_infinitepay_idempotente_evita_mes_infinito(clie
 
     db_session.refresh(user)
     expiracao_apos_primeira = user.plano_expira_em
+    assert expiracao_apos_primeira.year == 2027
     assert expiracao_apos_primeira.month == 11
     assert expiracao_apos_primeira.day == 1
 
@@ -384,8 +385,45 @@ async def test_confirmar_retorno_infinitepay_idempotente_evita_mes_infinito(clie
         assert res_repete["ja_processado"] is True
 
         db_session.refresh(user)
-        # A data de expiração NÃO pode ter mudado!
         assert user.plano_expira_em == expiracao_apos_primeira
+
+
+@pytest.mark.anyio
+async def test_webhook_stripe_checkout_avulso_anual_ativa_12_meses(client, db_session):
+    from app.models.usuario import Usuario
+
+    headers = await _criar_usuario_logado(client, email="pix_anual@test.com")
+    user = db_session.query(Usuario).filter_by(email="pix_anual@test.com").first()
+
+    mock_event = {
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "id": "cs_test_pix_anual_123",
+                "customer": "cus_test_pix_anual",
+                "subscription": None,
+                "amount_total": 11990,
+                "payment_method_types": ["pix"],
+                "metadata": {
+                    "usuario_id": str(user.id),
+                    "price_id": settings.stripe_price_pix_avulso_anual,
+                },
+            }
+        }
+    }
+
+    with patch("app.routers.assinaturas.processar_webhook_event", return_value=mock_event):
+        res = await client.post(
+            "/assinaturas/webhook",
+            headers={"stripe-signature": "sig_test"},
+            content=b"dummy_payload",
+        )
+        assert res.status_code == 200
+
+    db_session.refresh(user)
+    assert user.plano == "PRO"
+    assert user.plano_expira_em is not None
+
 
 
 

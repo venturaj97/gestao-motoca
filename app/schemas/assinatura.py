@@ -9,7 +9,7 @@ class CriarCheckoutEntrada(BaseModel):
 
 
 class CheckoutResposta(BaseModel):
-    client_secret: str
+    client_secret: Optional[str] = None
     checkout_url: Optional[str] = None
 
 

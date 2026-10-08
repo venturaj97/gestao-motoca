@@ -55,10 +55,9 @@ export interface PrecoPlano {
 export interface PrecosAssinaturaResposta {
   mensal: PrecoPlano
   anual: PrecoPlano
-  pix_avulso?: PrecoPlano
+  pix_mensal?: PrecoPlano
+  pix_anual?: PrecoPlano
   stripe_publishable_key: string
-  infinitepay_checkout_url?: string
-  infinitepay_handle?: string
 }
 
 

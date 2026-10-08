@@ -120,7 +120,7 @@ function voltar() {
             <span>4.</span> Segurança nos Pagamentos (Pix e Cartões)
           </h2>
           <p class="text-sm leading-relaxed text-on-surface-variant">
-            Para assinaturas do Plano PRO, utilizamos adquirentes e processadores de pagamento certificados internacionalmente no padrão PCI-DSS (como <strong>InfinitePay</strong>, <strong>Stripe</strong> e <strong>Mercado Pago</strong>).
+            Para pagamentos e assinaturas do Plano PRO, utilizamos a processadora de pagamento internacional certificada no padrão PCI-DSS Nível 1 <strong>Stripe</strong>.
           </p>
           <p class="text-xs leading-relaxed text-on-surface-variant bg-surface-container-low p-3 rounded-lg border border-outline-variant/40">
             Nenhum dado sensível de cartão de crédito (como número do cartão, CVV ou data de validade) é armazenado ou processado diretamente em nossos bancos de dados. Todo o processamento ocorre em ambiente criptografado de ponta a ponta dos gateways.
