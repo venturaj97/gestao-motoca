@@ -12,30 +12,21 @@ from app.dependencies import get_usuario_logado
 from app.models.usuario import Usuario
 from app.schemas.assinatura import (
     AssinaturaStatusResposta,
-    ChecarPixEntrada,
-    ChecarPixResposta,
-    CheckoutInfinitepayResposta,
     CheckoutResposta,
+    ConfirmarRetornoResposta,
     CriarCheckoutEntrada,
-    CriarCheckoutInfinitepayEntrada,
-    CriarPixDiretoEntrada,
-    PixDiretoResposta,
     PortalClienteResposta,
 )
 from app.services.assinatura_service import (
     ativar_plano_pro,
     cancelar_assinatura_stripe,
-    checar_status_pix,
-    confirmar_retorno_infinitepay,
-    criar_checkout_infinitepay,
+    confirmar_retorno_checkout,
     criar_checkout_session,
     criar_portal_session,
     desativar_plano_pro,
-    gerar_pix_direto,
     obter_usuario_id_de_subscription,
     obter_usuario_por_customer_id,
     processar_webhook_event,
-    processar_webhook_infinitepay,
     registrar_e_ativar_transacao_se_inedita,
 )
 
@@ -66,7 +57,10 @@ def rota_criar_checkout(
     ]
     prices_validos = [p for p in prices_validos if p]
     if dados.price_id not in prices_validos:
-        raise HTTPException(status_code=400, detail="Plano invalido")
+        raise HTTPException(
+            status_code=400,
+            detail="Plano invalido ou não configurado no servidor. Atualize a página e tente novamente."
+        )
 
     # Extrair origem real da requisição (necessário para celular via IP local ou túnel Cloudflare)
     origin_header = request.headers.get("origin") or request.headers.get("referer")
@@ -76,11 +70,22 @@ def rota_criar_checkout(
         parsed = urlparse(origin_header)
         request_origin = f"{parsed.scheme}://{parsed.netloc}"
 
-    res = criar_checkout_session(db, usuario, dados.price_id, origin=request_origin)
-    return CheckoutResposta(
-        client_secret=res["client_secret"],
-        checkout_url=res.get("checkout_url")
-    )
+    try:
+        res = criar_checkout_session(db, usuario, dados.price_id, origin=request_origin)
+        return CheckoutResposta(
+            client_secret=res["client_secret"],
+            checkout_url=res.get("checkout_url")
+        )
+    except HTTPException:
+        raise
+    except Exception as err:
+        import logging
+        logging.getLogger("app.routers.assinaturas").exception(f"Erro ao criar checkout: {err}")
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível iniciar o checkout no momento. Por favor, tente novamente em alguns instantes."
+        )
+
 
 
 @router.get("/status", response_model=AssinaturaStatusResposta)
@@ -209,7 +214,7 @@ def rota_criar_portal_cliente(
     if "infinitepay" in raw_sub.lower():
         raise HTTPException(
             status_code=400,
-            detail="Sua assinatura foi ativada via InfinitePay (Pix) e não possui gerenciamento no Stripe."
+            detail="Seu plano PRO foi ativado via pagamento avulso e não possui gerenciamento no Stripe."
         )
 
     origin_header = request.headers.get("origin") or request.headers.get("referer")
@@ -222,27 +227,6 @@ def rota_criar_portal_cliente(
     res = criar_portal_session(db, usuario, origin=request_origin)
     return PortalClienteResposta(portal_url=res["portal_url"])
 
-
-@router.post("/checkout/infinitepay", response_model=CheckoutInfinitepayResposta)
-def rota_criar_checkout_infinitepay(
-    dados: CriarCheckoutInfinitepayEntrada,
-    request: Request,
-    db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_usuario_logado),
-):
-    """Cria um link de checkout da InfinitePay (Pix / Cartão)."""
-    origin_header = request.headers.get("origin") or request.headers.get("referer")
-    request_origin = None
-    if origin_header:
-        from urllib.parse import urlparse
-        parsed = urlparse(origin_header)
-        request_origin = f"{parsed.scheme}://{parsed.netloc}"
-
-    res = criar_checkout_infinitepay(db, usuario, dados.plano, origin=request_origin)
-    return CheckoutInfinitepayResposta(
-        checkout_url=res["checkout_url"],
-        order_nsu=res.get("order_nsu"),
-    )
 
 
 @router.get("/precos")
@@ -391,83 +375,25 @@ async def rota_stripe_webhook(
     return {"status": "ok"}
 
 
-@router.post("/webhook/infinitepay")
-async def rota_infinitepay_webhook(
-    request: Request,
-    db: Session = Depends(get_db),
-):
-    """Recebe notificações de pagamento da InfinitePay via Webhook."""
-    from fastapi.responses import JSONResponse
-
-    try:
-        payload = await request.json()
-    except Exception:
-        return JSONResponse(
-            status_code=400,
-            content={"success": False, "message": "Payload JSON inválido"},
-        )
-
-    res = processar_webhook_infinitepay(db, payload)
-    if not res.get("success"):
-        return JSONResponse(
-            status_code=400,
-            content={"success": False, "message": res.get("message", "Erro ao processar webhook")},
-        )
-
-    return {"success": True, "message": None}
-
-
-@router.post("/pix/gerar", response_model=PixDiretoResposta)
-def rota_gerar_pix_direto(
-    dados: CriarPixDiretoEntrada,
-    request: Request,
-    db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_usuario_logado),
-):
-    """Gera dados do QR Code e código Copia e Cola do Pix para exibição nativa no app."""
-    origin_header = request.headers.get("origin") or request.headers.get("referer")
-    request_origin = None
-    if origin_header:
-        from urllib.parse import urlparse
-        parsed = urlparse(origin_header)
-        request_origin = f"{parsed.scheme}://{parsed.netloc}"
-
-    res = gerar_pix_direto(db, usuario, dados.plano, origin=request_origin)
-    return PixDiretoResposta(
-        qr_code_text=res["qr_code_text"],
-        qr_code_url=res["qr_code_url"],
-        order_nsu=res["order_nsu"],
-        valor_formatado=res["valor_formatado"],
-        expires_at=res.get("expires_at"),
-        checkout_url_fallback=res.get("checkout_url_fallback"),
-    )
-
-
-@router.post("/pix/checar", response_model=ChecarPixResposta)
-def rota_checar_pix(
-    dados: ChecarPixEntrada,
-    db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_usuario_logado),
-):
-    """Checa o status de pagamento do Pix para o order_nsu."""
-    res = checar_status_pix(db, usuario, dados.order_nsu)
-    return ChecarPixResposta(
-        pago=res["pago"],
-        plano=res["plano"],
-    )
-
-
-@router.post("/confirmar-retorno")
+@router.post("/confirmar-retorno", response_model=ConfirmarRetornoResposta)
 def rota_confirmar_retorno(
     request: Request,
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_logado),
 ):
-    """Confirma a ativacao do plano PRO quando o usuario retorna do checkout."""
+    """Confirma a ativação do plano PRO quando o usuário retorna da tela de checkout."""
+    session_id = request.query_params.get("session_id")
     order_nsu = request.query_params.get("order_nsu")
     transaction_nsu = request.query_params.get("transaction_nsu") or request.query_params.get("slug")
-    res = confirmar_retorno_infinitepay(db, usuario, order_nsu=order_nsu, transaction_nsu=transaction_nsu)
-    return res
+    res = confirmar_retorno_checkout(
+        db,
+        usuario,
+        session_id=session_id,
+        order_nsu=order_nsu,
+        transaction_nsu=transaction_nsu,
+    )
+    return ConfirmarRetornoResposta(**res)
+
 
 
 

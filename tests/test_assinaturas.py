@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock, patch
 import pytest
+import stripe
 
 from app.core.config import settings
 
@@ -137,88 +138,66 @@ async def test_cancelar_assinatura_com_sucesso(client, db_session):
 
 
 @pytest.mark.anyio
-async def test_criar_checkout_infinitepay(client):
-    headers = await _criar_usuario_logado(client, email="infinitepay_checkout@test.com")
-    resposta = await client.post(
-        "/assinaturas/checkout/infinitepay",
-        headers=headers,
-        json={"plano": "pix_avulso"},
-    )
-    assert resposta.status_code == 200
-    data = resposta.json()
-    assert "checkout_url" in data
-    assert "order_nsu" in data
+async def test_checkout_stripe_produto_inativo_retorna_400_amigavel(client):
+    settings.stripe_price_mensal = "price_test_mensal"
+    headers = await _criar_usuario_logado(client, email="inactive_price@test.com")
+    with patch("stripe.checkout.Session.create", side_effect=stripe.error.InvalidRequestError(
+        "Price `price_1UAk3D1dGg7KORlkhuhMzFS8` is not available to be purchased because its product is not active.",
+        param="price",
+    )):
+        with patch("stripe.Price.retrieve", return_value={"id": "price_test_mensal", "active": True, "type": "recurring"}):
+            resposta = await client.post(
+                "/assinaturas/checkout",
+                headers=headers,
+                json={"price_id": "price_test_mensal"},
+            )
+            assert resposta.status_code == 400
+            assert "não está ativo ou foi arquivado" in resposta.json()["detail"]
 
 
 @pytest.mark.anyio
-async def test_webhook_infinitepay_ativa_plano_pro(client, db_session):
-    headers = await _criar_usuario_logado(client, email="webhook_infpay@test.com")
+async def test_checkout_stripe_falha_autenticacao_retorna_500_claro(client):
+    settings.stripe_price_mensal = "price_test_mensal"
+    headers = await _criar_usuario_logado(client, email="auth_fail_stripe@test.com")
+    with patch("stripe.checkout.Session.create", side_effect=stripe.error.AuthenticationError(
+        "No API key provided."
+    )):
+        with patch("stripe.Price.retrieve", return_value={"id": "price_test_mensal", "active": True, "type": "recurring"}):
+            resposta = await client.post(
+                "/assinaturas/checkout",
+                headers=headers,
+                json={"price_id": "price_test_mensal"},
+            )
+            assert resposta.status_code == 500
+            assert "autenticação" in resposta.json()["detail"]
+
+
+@pytest.mark.anyio
+async def test_confirmar_retorno_checkout_stripe(client, db_session):
+    headers = await _criar_usuario_logado(client, email="retorno_stripe@test.com")
     from app.models.usuario import Usuario
-    user = db_session.query(Usuario).filter_by(email="webhook_infpay@test.com").first()
+    user = db_session.query(Usuario).filter_by(email="retorno_stripe@test.com").first()
     assert user.plano == "FREE"
 
-    order_nsu = f"user_{user.id}_12345678"
-    payload = {
-        "invoice_slug": "inv_test_123",
-        "amount": 990,
-        "paid_amount": 990,
-        "capture_method": "pix",
-        "transaction_nsu": "tx_test_999",
-        "order_nsu": order_nsu,
-    }
-
-    resposta = await client.post("/assinaturas/webhook/infinitepay", json=payload)
-    assert resposta.status_code == 200
-    assert resposta.json() == {"success": True, "message": None}
+    with patch("stripe.checkout.Session.retrieve", return_value={
+        "id": "cs_test_session_123",
+        "payment_status": "paid",
+        "status": "complete",
+        "subscription": None,
+        "amount_total": 1490,
+    }):
+        resp = await client.post(
+            "/assinaturas/confirmar-retorno?session_id=cs_test_session_123",
+            headers=headers,
+        )
+        assert resp.status_code == 200
+        assert resp.json()["sucesso"] is True
+        assert resp.json()["plano"] == "PRO"
 
     db_session.refresh(user)
     assert user.plano == "PRO"
     assert user.plano_expira_em is not None
 
-
-@pytest.mark.anyio
-async def test_gerar_pix_direto(client):
-    headers = await _criar_usuario_logado(client, email="pix_direto@test.com")
-    resposta = await client.post(
-        "/assinaturas/pix/gerar",
-        headers=headers,
-        json={"plano": "pix_avulso"},
-    )
-    assert resposta.status_code == 200
-    data = resposta.json()
-    assert "qr_code_text" in data
-    assert "qr_code_url" in data
-    assert "order_nsu" in data
-    assert data["valor_formatado"] == "R$ 9,99"
-
-
-@pytest.mark.anyio
-async def test_checar_pix_status(client, db_session):
-    headers = await _criar_usuario_logado(client, email="pix_check@test.com")
-    from app.models.usuario import Usuario
-    user = db_session.query(Usuario).filter_by(email="pix_check@test.com").first()
-
-    # Primeiro checagem em conta FREE
-    resp1 = await client.post(
-        "/assinaturas/pix/checar",
-        headers=headers,
-        json={"order_nsu": f"user_{user.id}_9999"},
-    )
-    assert resp1.status_code == 200
-    assert resp1.json()["pago"] is False
-
-    # Simular ativação PRO
-    user.plano = "PRO"
-    db_session.commit()
-
-    resp2 = await client.post(
-        "/assinaturas/pix/checar",
-        headers=headers,
-        json={"order_nsu": f"user_{user.id}_9999"},
-    )
-    assert resp2.status_code == 200
-    assert resp2.json()["pago"] is True
-    assert resp2.json()["plano"] == "PRO"
 
 
 @pytest.mark.anyio
@@ -315,7 +294,7 @@ async def test_status_assinatura_infinitepay_sem_renovacao_automatica(client, db
     # Tentar abrir portal Stripe para conta InfinitePay deve falhar com 400
     resp_portal = await client.post("/assinaturas/portal", headers=headers)
     assert resp_portal.status_code == 400
-    assert "InfinitePay" in resp_portal.json()["detail"]
+    assert "pagamento avulso" in resp_portal.json()["detail"]
 
 
 @pytest.mark.anyio

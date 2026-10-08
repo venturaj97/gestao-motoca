@@ -147,9 +147,21 @@ async function assinar() {
   } catch (err: any) {
     console.error('Erro no checkout Stripe:', err)
     if (err?.message?.includes('HTTPS')) {
-      erro.value = 'Chaves Live da Stripe exigem HTTPS. Teste através de túnel seguro (HTTPS) ou use o redirecionamento oficial.'
+      erro.value = 'Chaves Live da Stripe exigem HTTPS. Acesse o sistema através de conexão segura.'
     } else {
-      erro.value = err?.response?.data?.detail || err?.message || 'Erro ao iniciar checkout.'
+      const serverDetail = err?.response?.data?.detail
+      const serverData = err?.response?.data
+      if (typeof serverDetail === 'string' && serverDetail.trim() && !serverDetail.includes('Internal Server Error')) {
+        erro.value = serverDetail
+      } else if (typeof serverData === 'string' && serverData.trim() && !serverData.includes('<!DOCTYPE') && !serverData.includes('Internal Server Error')) {
+        erro.value = serverData
+      } else if (err?.response?.status === 500) {
+        erro.value = 'Instabilidade momentânea no servidor de pagamentos. Por favor, tente novamente em instantes.'
+      } else if (err?.code === 'ERR_NETWORK') {
+        erro.value = 'Não foi possível conectar ao servidor. Verifique sua conexão com a internet.'
+      } else {
+        erro.value = 'Não foi possível iniciar o pagamento no momento. Por favor, tente novamente em alguns instantes.'
+      }
     }
     modoEmbedded.value = false
   } finally {

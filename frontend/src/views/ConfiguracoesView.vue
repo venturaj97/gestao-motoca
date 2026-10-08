@@ -498,14 +498,16 @@ onMounted(async () => {
 
   if (route.query.assinatura === 'sucesso') {
     abaAtiva.value = 'PLANO'
+    const sessionId = (route.query.session_id as string) || undefined
     const orderNsu = (route.query.order_nsu as string) || undefined
-    const txNsu = (route.query.transaction_nsu as string) || (route.query.slug as string) || (route.query.transaction_id as string) || (route.query.session_id as string) || undefined
-    const txKey = `gm_tx_${orderNsu || txNsu || 'sucesso'}`
+    const txNsu = (route.query.transaction_nsu as string) || (route.query.slug as string) || (route.query.transaction_id as string) || sessionId || undefined
+    const txKey = `gm_tx_${sessionId || orderNsu || txNsu || 'sucesso'}`
 
     if (!sessionStorage.getItem(txKey)) {
       sessionStorage.setItem(txKey, '1')
       try {
         await confirmarRetornoAssinatura({
+          session_id: sessionId,
           order_nsu: orderNsu,
           transaction_nsu: txNsu,
         })
@@ -514,11 +516,7 @@ onMounted(async () => {
       }
     }
 
-    if (route.query.gateway === 'infinitepay') {
-      avisoAssinatura.value = 'Pagamento via InfinitePay recebido com sucesso! Sua conta agora é Gestão Motoca PRO.'
-    } else {
-      avisoAssinatura.value = 'Pagamento confirmado! Sua conta agora é Gestão Motoca PRO.'
-    }
+    avisoAssinatura.value = 'Pagamento confirmado com sucesso! Sua conta agora é Gestão Motoca PRO.'
 
     // Limpa a URL imediatamente para que recarregar (F5/Refresh) não repita os parâmetros de sucesso!
     router.replace({ name: 'plano' })
@@ -1050,10 +1048,10 @@ onMounted(async () => {
                   Cancelamento Agendado
                 </span>
                 <span
-                  v-else-if="authStore.statusAssinatura?.gateway === 'infinitepay' || !authStore.statusAssinatura?.recorrente"
+                  v-else-if="!authStore.statusAssinatura?.recorrente"
                   class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-400 border border-emerald-500/30"
                 >
-                  Plano PRO Ativo (Pix / Pagamento Único)
+                  Plano PRO Ativo (Pix / Pagamento Avulso)
                 </span>
                 <span
                   v-else
@@ -1079,17 +1077,17 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- Alerta visual para quem pagou via InfinitePay / Pix (Sem renovação automática) -->
+          <!-- Alerta visual para quem pagou via Pix / Pagamento Avulso (Sem renovação automática) -->
           <div
-            v-else-if="authStore.statusAssinatura?.gateway === 'infinitepay' || !authStore.statusAssinatura?.recorrente"
+            v-else-if="!authStore.statusAssinatura?.recorrente"
             class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200/90 flex items-start gap-2.5"
           >
             <span class="material-symbols-outlined text-emerald-400 text-lg shrink-0 mt-0.5">verified_user</span>
             <div>
               <strong class="text-emerald-300 font-bold block mb-0.5">Pagamento Avulso (Sem Renovação Automática)</strong>
-              Seu plano PRO foi ativado via Pix e está liberado até
+              Seu plano PRO foi ativado via pagamento avulso (Pix/Cartão) e está liberado até
               <strong>{{ authStore.usuario?.plano_expira_em ? new Date(authStore.usuario.plano_expira_em).toLocaleDateString('pt-BR') : 'o término da vigência' }}</strong>.
-              Como este pagamento é avulso, não há cobrança automática em cartão.
+              Como este pagamento é avulso, não há renovação automática.
             </div>
           </div>
 
@@ -1107,7 +1105,7 @@ onMounted(async () => {
                 {{
                   authStore.statusAssinatura?.cancel_at_period_end
                     ? 'Cancelada (Sem renovação)'
-                    : (!authStore.statusAssinatura?.recorrente || authStore.statusAssinatura?.gateway === 'infinitepay')
+                    : !authStore.statusAssinatura?.recorrente
                     ? 'Ativa (Sem renovação automática)'
                     : 'Ativa (Renovação automática)'
                 }}
@@ -1117,7 +1115,7 @@ onMounted(async () => {
             <div class="rounded-xl border border-outline-variant/30 bg-surface-container p-3.5 space-y-1">
               <span class="text-on-surface-variant font-label text-[10px] uppercase tracking-wider">
                 {{
-                  (authStore.statusAssinatura?.cancel_at_period_end || !authStore.statusAssinatura?.recorrente || authStore.statusAssinatura?.gateway === 'infinitepay')
+                  (authStore.statusAssinatura?.cancel_at_period_end || !authStore.statusAssinatura?.recorrente)
                     ? 'Acesso Liberado Até'
                     : 'Próxima Cobrança'
                 }}
@@ -1157,15 +1155,15 @@ onMounted(async () => {
             </button>
           </div>
 
-          <!-- Ação para quem pagou via InfinitePay / Pix: Estender / Renovar -->
-          <div v-else-if="!authStore.statusAssinatura?.recorrente || authStore.statusAssinatura?.gateway === 'infinitepay'" class="pt-2">
+          <!-- Ação para quem pagou via Pix / Pagamento Avulso: Estender / Renovar -->
+          <div v-else-if="!authStore.statusAssinatura?.recorrente" class="pt-2">
             <button
               type="button"
               @click="mostrarRenovacaoPix = !mostrarRenovacaoPix"
               class="inline-flex items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/40 transition-all cursor-pointer shadow-sm"
             >
               <span class="material-symbols-outlined text-base">{{ mostrarRenovacaoPix ? 'expand_less' : 'add_circle' }}</span>
-              <span>{{ mostrarRenovacaoPix ? 'Ocultar opções de pagamento' : 'Estender Acesso / Renovar via Pix' }}</span>
+              <span>{{ mostrarRenovacaoPix ? 'Ocultar opções de pagamento' : 'Estender Acesso / Renovar' }}</span>
             </button>
           </div>
         </div>

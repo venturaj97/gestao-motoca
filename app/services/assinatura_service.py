@@ -14,7 +14,13 @@ stripe.api_key = settings.stripe_secret_key
 def _obter_ou_criar_customer(db: Session, usuario: Usuario) -> str:
     """Retorna o stripe_customer_id do usuario, criando se necessario."""
     if usuario.stripe_customer_id:
-        return usuario.stripe_customer_id
+        try:
+            stripe.Customer.retrieve(usuario.stripe_customer_id)
+            return usuario.stripe_customer_id
+        except stripe.error.InvalidRequestError:
+            # Customer não existe no Stripe (ex: criado em modo de teste ou removido)
+            usuario.stripe_customer_id = None
+            db.commit()
 
     customer = stripe.Customer.create(
         email=usuario.email,
@@ -27,8 +33,60 @@ def _obter_ou_criar_customer(db: Session, usuario: Usuario) -> str:
     return customer.id
 
 
+def _tratar_erro_stripe(err: Exception, price_id: str | None = None) -> None:
+    """Converte exceções do Stripe em HTTPExceptions claras e amigáveis ao usuário."""
+    from fastapi import HTTPException
+    import logging
+
+    logger = logging.getLogger("app.services.assinatura_service")
+    logger.error(f"[Stripe Erro Checkout] {type(err).__name__}: {err}")
+
+    if isinstance(err, HTTPException):
+        raise err
+
+    if isinstance(err, stripe.error.AuthenticationError):
+        raise HTTPException(
+            status_code=500,
+            detail="Erro de autenticação com o provedor de pagamentos (Stripe). Verifique a chave de API no servidor."
+        )
+
+    err_str = str(err).lower()
+    if "is not available to be purchased because its product is not active" in err_str:
+        raise HTTPException(
+            status_code=400,
+            detail="O plano selecionado não está ativo ou foi arquivado no Stripe. Atualize as configurações de preços."
+        )
+    if "no such price" in err_str:
+        raise HTTPException(
+            status_code=400,
+            detail=f"O plano configurado ({price_id or 'preço'}) não foi encontrado na sua conta Stripe ativa."
+        )
+
+    if isinstance(err, stripe.error.InvalidRequestError):
+        msg = getattr(err, "user_message", None) or str(err)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Erro na requisição com o Stripe: {msg}"
+        )
+
+    if isinstance(err, stripe.error.StripeError):
+        raise HTTPException(
+            status_code=502,
+            detail="O serviço de pagamentos da Stripe está temporariamente inacessível. Tente novamente em instantes."
+        )
+
+    raise HTTPException(
+        status_code=500,
+        detail="Erro interno ao inicializar o checkout. Tente novamente em instantes."
+    )
+
+
 def criar_checkout_session(db: Session, usuario: Usuario, price_id: str, origin: str | None = None) -> dict:
-    """Cria uma Stripe Embedded Checkout Session (suporta assinatura recorrente e pagamento avulso/Pix)."""
+    """Cria uma Stripe Checkout Session (suporta assinatura recorrente e pagamento avulso/Pix)."""
+    from fastapi import HTTPException
+    import logging
+
+    logger = logging.getLogger("app.services.assinatura_service")
     customer_id = _obter_ou_criar_customer(db, usuario)
 
     base_url = (origin or settings.frontend_url).rstrip("/")
@@ -73,11 +131,27 @@ def criar_checkout_session(db: Session, usuario: Usuario, price_id: str, origin:
     try:
         session = stripe.checkout.Session.create(**params)
     except stripe.error.InvalidRequestError as err:
-        if "payment_method_configuration" in str(err) and "payment_method_configuration" in params:
+        err_str = str(err)
+        # Se houver erro de payment_method_configuration inexistente/inválida, remove e tenta novamente
+        if "payment_method_configuration" in err_str and "payment_method_configuration" in params:
             params.pop("payment_method_configuration", None)
-            session = stripe.checkout.Session.create(**params)
+            try:
+                session = stripe.checkout.Session.create(**params)
+            except Exception as retry_err:
+                _tratar_erro_stripe(retry_err, price_id)
+        # Se houver erro de customer inexistente (ex: vindo de teste), recria o customer e retenta
+        elif "no such customer" in err_str.lower():
+            usuario.stripe_customer_id = None
+            db.commit()
+            params["customer"] = _obter_ou_criar_customer(db, usuario)
+            try:
+                session = stripe.checkout.Session.create(**params)
+            except Exception as retry_err:
+                _tratar_erro_stripe(retry_err, price_id)
         else:
-            raise err
+            _tratar_erro_stripe(err, price_id)
+    except Exception as err:
+        _tratar_erro_stripe(err, price_id)
 
     return {
         "client_secret": session.client_secret,
@@ -282,221 +356,82 @@ def obter_usuario_por_customer_id(db: Session, customer_id: str) -> Usuario | No
     ).scalar_one_or_none()
 
 
-def criar_checkout_infinitepay(db: Session, usuario: Usuario, plano: str, origin: str | None = None) -> dict:
-    """Cria um link de pagamento dinamico via API do Checkout Integrado da InfinitePay."""
-    import time
-    import httpx
-
-    base_url = (origin or settings.frontend_url).rstrip("/")
-    redirect_url = f"{base_url}/plano?assinatura=sucesso&gateway=infinitepay"
-    webhook_url = f"{base_url}/assinaturas/webhook/infinitepay"
-
-    if plano == "anual":
-        price_cents = 8990
-        description = "Gestão Motoca PRO - Plano Anual"
-    elif plano == "mensal":
-        price_cents = 990
-        description = "Gestão Motoca PRO - Plano Mensal"
-    else:
-        price_cents = 990
-        description = "Gestão Motoca PRO - Pix Avulso (30 dias)"
-
-    order_nsu = f"user_{usuario.id}_{int(time.time())}"
-
-    payload = {
-        "handle": settings.infinitepay_handle,
-        "redirect_url": redirect_url,
-        "webhook_url": webhook_url,
-        "order_nsu": order_nsu,
-        "customer": {
-            "name": usuario.nome,
-            "email": usuario.email,
-        },
-        "items": [
-            {
-                "quantity": 1,
-                "price": price_cents,
-                "description": description,
-            }
-        ],
-    }
-
-    try:
-        url_api = f"{settings.infinitepay_api_url.rstrip('/')}/links"
-        response = httpx.post(url_api, json=payload, timeout=10.0)
-        if response.status_code in (200, 201):
-            data = response.json()
-            checkout_url = data.get("url")
-            if checkout_url:
-                return {"checkout_url": checkout_url, "order_nsu": order_nsu}
-    except Exception as e:
-        print(f"[InfinitePay] Erro ao chamar API de links: {e}")
-
-    # Fallback caso a API falhe ou não retorne URL
-    return {"checkout_url": settings.infinitepay_checkout_url, "order_nsu": order_nsu}
-
-
-def processar_webhook_infinitepay(db: Session, payload: dict) -> dict:
-    """Processa o webhook enviado pela InfinitePay ao confirmar um pagamento."""
-    order_nsu = payload.get("order_nsu", "")
-    transaction_nsu = payload.get("transaction_nsu") or payload.get("invoice_slug") or "tx_infinitepay"
-    amount = payload.get("paid_amount") or payload.get("amount") or 0
-
-    usuario_id = None
-
-    if order_nsu and order_nsu.startswith("user_"):
-        parts = order_nsu.split("_")
-        if len(parts) >= 2:
-            try:
-                usuario_id = int(parts[1])
-            except ValueError:
-                pass
-
-    if not usuario_id:
-        customer = payload.get("customer", {})
-        email = customer.get("email") if isinstance(customer, dict) else None
-        if email:
-            from sqlalchemy import select
-            u = db.execute(select(Usuario).where(Usuario.email == email)).scalar_one_or_none()
-            if u:
-                usuario_id = u.id
-
-    if not usuario_id:
-        return {"success": False, "message": "Pedido não encontrado"}
-
-    import logging
-    logger = logging.getLogger("app.services.assinatura_service")
-
-    meses = 12 if amount >= 8900 else 1
-
-    tx_id = transaction_nsu or order_nsu or "webhook_infinitepay"
-    ativou = registrar_e_ativar_transacao_se_inedita(
-        db=db,
-        usuario_id=usuario_id,
-        gateway="infinitepay",
-        tx_id=tx_id,
-        order_nsu=order_nsu,
-        meses=meses,
-    )
-    msg_log = f"[WEBHOOK INFINITEPAY PROCESSADO] usuario_id={usuario_id}, tx_nsu={tx_id}, order_nsu={order_nsu}, ativou_novo={ativou}, meses={meses}"
-    logger.info(msg_log)
-    print(msg_log)
-
-    return {"success": True, "message": None, "ja_processado": not ativou}
-
-
-
-def gerar_pix_direto(db: Session, usuario: Usuario, plano: str, origin: str | None = None) -> dict:
-    """Gera cobrança Pix com QR Code e Copia e Cola diretamente no app."""
-    import time
-    from urllib.parse import quote
-
-    order_nsu = f"user_{usuario.id}_{int(time.time())}"
-
-    if plano == "anual":
-        amount_cents = 8990
-        valor_fmt = "R$ 89,90"
-        desc = "Gestão Motoca PRO (Anual)"
-    elif plano == "mensal":
-        amount_cents = 990
-        valor_fmt = "R$ 9,90"
-        desc = "Gestão Motoca PRO (Mensal)"
-    else:
-        amount_cents = 990
-        valor_fmt = "R$ 9,99"
-        desc = "Gestão Motoca PRO (Pix Avulso 30 dias)"
-
-    qr_code_text = ""
-    qr_code_url = ""
-    fallback_url = settings.infinitepay_checkout_url
-
-    if settings.stripe_secret_key:
-        try:
-            intent = stripe.PaymentIntent.create(
-                amount=amount_cents,
-                currency="brl",
-                payment_method_types=["pix"],
-                description=desc,
-                metadata={"usuario_id": str(usuario.id), "order_nsu": order_nsu, "plano": plano},
-            )
-            pix_display = intent.get("next_action", {}).get("pix_display", {})
-            qr_code_text = pix_display.get("qr_code_text", "")
-            qr_code_url = pix_display.get("qr_code_url", "")
-        except Exception as e:
-            print(f"[Pix] Stripe Pix não pôde ser gerado: {e}")
-
-    inf_res = criar_checkout_infinitepay(db, usuario, plano, origin=origin)
-    if inf_res.get("checkout_url"):
-        fallback_url = inf_res["checkout_url"]
-        if inf_res.get("order_nsu"):
-            order_nsu = inf_res["order_nsu"]
-
-    if not qr_code_text:
-        qr_code_text = fallback_url
-
-    if not qr_code_url and qr_code_text:
-        qr_code_url = f"https://api.qrserver.com/v1/create-qr-code/?size=260x260&data={quote(qr_code_text)}"
-
-    from datetime import timedelta
-    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
-
-    return {
-        "qr_code_text": qr_code_text,
-        "qr_code_url": qr_code_url,
-        "order_nsu": order_nsu,
-        "valor_formatado": valor_fmt,
-        "expires_at": expires_at,
-        "checkout_url_fallback": fallback_url,
-    }
-
-
-def checar_status_pix(db: Session, usuario: Usuario, order_nsu: str) -> dict:
-    """Verifica se o pagamento Pix correspondente ao order_nsu foi concluído."""
-    from sqlalchemy import select
-
-    u = db.execute(select(Usuario).where(Usuario.id == usuario.id)).scalar_one_or_none()
-    if not u:
-        return {"pago": False, "plano": "FREE"}
-
-    if u.plano == "PRO":
-        return {"pago": True, "plano": "PRO"}
-
-    return {"pago": False, "plano": u.plano}
-
-
-def confirmar_retorno_infinitepay(db: Session, usuario: Usuario, order_nsu: str | None = None, transaction_nsu: str | None = None, plano: str | None = None) -> dict:
-    """Confirma a ativacao do plano PRO quando o usuario retorna do checkout da InfinitePay."""
-    from datetime import timedelta
+def confirmar_retorno_checkout(
+    db: Session,
+    usuario: Usuario,
+    session_id: str | None = None,
+    order_nsu: str | None = None,
+    transaction_nsu: str | None = None,
+    plano: str | None = None,
+) -> dict:
+    """Confirma a ativação do plano PRO quando o usuário retorna da tela de checkout (Stripe ou legado)."""
     import logging
 
     logger = logging.getLogger("app.services.assinatura_service")
-
     target_user_id = usuario.id
-    if order_nsu and order_nsu.startswith("user_"):
-        parts = order_nsu.split("_")
-        if len(parts) >= 2:
-            try:
-                target_user_id = int(parts[1])
-            except ValueError:
-                pass
+    target_tx_id = session_id or transaction_nsu or order_nsu or "return_checkout"
+    meses = 12 if (plano == "anual" or (order_nsu and "anual" in str(order_nsu))) else 1
+    gateway = "stripe"
 
-    meses = 12 if (plano == "anual" or (order_nsu and "anual" in order_nsu)) else 1
-    tx_id = transaction_nsu or order_nsu or "return_infinitepay"
+    # Se recebemos um session_id do Stripe (cs_...), verificamos o status na API do Stripe
+    if session_id and session_id.startswith("cs_"):
+        try:
+            sess = stripe.checkout.Session.retrieve(session_id)
+            if sess.get("subscription"):
+                sub_id = sess["subscription"]
+                sub = stripe.Subscription.retrieve(sub_id)
+                ativar_plano_pro(db, target_user_id, sub_id, sub.get("current_period_end"))
+                return {"sucesso": True, "plano": "PRO", "meses": 1, "dias": 30, "ja_processado": False}
+            elif sess.get("payment_status") in ("paid", "no_payment_required") or sess.get("status") == "complete":
+                amount_total = sess.get("amount_total") or 0
+                if amount_total >= 10000:
+                    meses = 12
+                ativou = registrar_e_ativar_transacao_se_inedita(
+                    db=db,
+                    usuario_id=target_user_id,
+                    gateway="stripe",
+                    tx_id=session_id,
+                    order_nsu=order_nsu,
+                    meses=meses,
+                )
+                return {
+                    "sucesso": True,
+                    "plano": "PRO",
+                    "meses": meses,
+                    "dias": 365 if meses == 12 else 30,
+                    "ja_processado": not ativou,
+                }
+        except Exception as e:
+            logger.warning(f"[Confirmar Retorno Checkout] Erro ao consultar session no Stripe: {e}")
+
+    # Fallback para transações legadas
+    if "infinitepay" in str(target_tx_id).lower() or (order_nsu and "infinitepay" in str(order_nsu).lower()):
+        gateway = "infinitepay"
 
     ativou = registrar_e_ativar_transacao_se_inedita(
         db=db,
         usuario_id=target_user_id,
-        gateway="infinitepay",
-        tx_id=tx_id,
+        gateway=gateway,
+        tx_id=target_tx_id,
         order_nsu=order_nsu,
         meses=meses,
     )
 
-    msg_log = f"[PAGAMENTO RETORNO - INFINITEPAY] usuario_id={target_user_id}, tx_id={tx_id}, order_nsu={order_nsu}, ativou_novo={ativou}, meses={meses}"
+    msg_log = f"[PAGAMENTO RETORNO] usuario_id={target_user_id}, tx_id={target_tx_id}, gateway={gateway}, ativou_novo={ativou}, meses={meses}"
     logger.info(msg_log)
-    print(msg_log)
 
-    return {"sucesso": True, "plano": "PRO", "meses": meses, "dias": 365 if meses == 12 else 30, "ja_processado": not ativou}
+    return {
+        "sucesso": True,
+        "plano": "PRO",
+        "meses": meses,
+        "dias": 365 if meses == 12 else 30,
+        "ja_processado": not ativou,
+    }
+
+
+# Alias para compatibilidade reversa com chamadas legadas
+confirmar_retorno_infinitepay = confirmar_retorno_checkout
+
 
 
 
