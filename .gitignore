@@ -225,8 +225,10 @@ prompt_ia/
 .agents/
 .impeccable/
 
-# Documentações e capturas de tela
-docs/
+# Arquivos internos de desenvolvimento e scratch
+_internal/
+artifacts/
+.internal/
 
 # Marketing e gravações
 marketing/
