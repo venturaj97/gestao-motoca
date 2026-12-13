@@ -1,32 +1,41 @@
 services:
-  # db:
-  #   image: postgres:16
-  #   container_name: gestao_motoca_db
-  #   environment:
-  #     POSTGRES_DB: gestao_motoca
-  #     POSTGRES_USER: motoca
-  #     POSTGRES_PASSWORD: motoca123
-  #   ports:
-  #     - "5432:5432"
-  #   volumes:
-  #     - gestao_motoca_pgdata:/var/lib/postgresql/data
-  #   healthcheck:
-  #     test: ["CMD-SHELL", "pg_isready -U motoca -d gestao_motoca"]
-  #     interval: 5s
-  #     timeout: 5s
-  #     retries: 10
-
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: gestao_motoca_api
+    restart: unless-stopped
     env_file:
-      - ./.env
-    ports:
-      - "8000:8000"
-    # depends_on:
-    #   db:
-    #     condition: service_healthy
+      - .env
+    expose:
+      - "8000"
+    networks:
+      - gestao_motoca_net
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: gestao_motoca_web
+    restart: unless-stopped
+    # ports:
+    #   - "80:80"
+    #   - "443:443"
     volumes:
-      - ./:/app
-    # volumes:
-    #   gestao_motoca_pgdata:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - api
+    networks:
+      - gestao_motoca_net
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token eyJhIjoiM2NiNzdhZmQwZDZlY2Y0NTMxOGE2NGJjMmNkNDFlMDciLCJ0IjoiMDllZjgwZWEtYjViZC00NmVlLWI2NTYtN2FhNWIzMTI2ZjcyIiwicyI6Ik5ESTRaVGhsTXpjdE5qVXdZeTAwTldVMkxXSmxaVGd0WXpjeVpUZGtPREU0WmpSaSJ9
+    networks:
+      - gestao_motoca_net
+
+networks:
+  gestao_motoca_net:
+    driver: bridge

@@ -31,3 +31,11 @@ services:
 networks:
   gestao_motoca_net:
     driver: bridge
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token eyJhIjoiM2NiNzdhZmQwZDZlY2Y0NTMxOGE2NGJjMmNkNDFlMDciLCJ0IjoiMDllZjgwZWEtYjViZC00NmVlLWI2NTYtN2FhNWIzMTI2ZjcyIiwicyI6Ik5ESTRaVGhsTXpjdE5qVXdZeTAwTldVMkxXSmxaVGd0WXpjeVpUZGtPREU0WmpSaSJ9
+    networks:
+      - gestao_motoca_net
